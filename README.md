@@ -227,7 +227,7 @@ cd backend
 go build -o bin/mcpcheck ./cmd/mcpcheck
 
 ./bin/mcpcheck -mode http -endpoint http://127.0.0.1:8080/mcp
-./bin/mcpcheck -mode http -sse            # 同时验证独立 SSE 通道
+./bin/mcpcheck -mode http -sse            # 验证 standalone SSE 客户端可优雅降级（服务端 405）
 ./bin/mcpcheck -mode stdio -command ./bin/deepbbs
 ```
 
@@ -321,7 +321,7 @@ npm run capture                   # 生成 docs 同款截图到 test-results/scr
 - 发帖校验、列表排序/分页、关键词 `%` `_` 转义、作者筛选；
 - 详情阅读数自增、非作者删除 403、重复删除 404、软删除后不可见；
 - MCP：8 工具注册、未登录拦截、注册 → 发帖 → 列表 → 详情 → 越权 → 删除全链路；
-- MCP HTTP 会话隔离：两个会话身份互不继承；独立 SSE 通道可用；
+- MCP HTTP 会话隔离：两个会话身份互不继承；standalone SSE 按规范返回 405，客户端自动降级为 POST，不会空转重试；
 - 前端：列表/侧边栏、搜索空态、Markdown 详情、桌面与移动端无横向溢出。
 
 ## 设计与文档

@@ -125,8 +125,14 @@ func NewHandler(engine *gin.Engine, spa http.Handler) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requestPath := r.URL.Path
-		if requestPath == "/api" || strings.HasPrefix(requestPath, "/api/") ||
-			requestPath == "/healthz" || requestPath == "/mcp" {
+		if requestPath == "/mcp" {
+			// MCP 的 POST 响应可能是长时间 SSE 流，清除全局 WriteTimeout
+			//（默认 30s），避免慢工具调用被截断；失败时保持原行为即可。
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
+			engine.ServeHTTP(w, r)
+			return
+		}
+		if requestPath == "/api" || strings.HasPrefix(requestPath, "/api/") || requestPath == "/healthz" {
 			engine.ServeHTTP(w, r)
 			return
 		}

@@ -60,9 +60,14 @@ func (d *httpDevice) Start(context.Context) error {
 		// 每个 MCP 会话创建一个独立的 Server 实例，从而拥有独立的登录身份；
 		// 同一会话的后续请求会复用该实例（SDK 以 Mcp-Session-Id 关联）。
 		factory := mcpforum.NewFactory(d.app.Users, d.app.Posts, d.app.Issuer, d.app.Version, d.app.Logger)
-		deps.MCPHandler = mcpsdk.NewStreamableHTTPHandler(func(*http.Request) *mcpsdk.Server {
+		handler := mcpsdk.NewStreamableHTTPHandler(func(*http.Request) *mcpsdk.Server {
 			return factory.NewServer()
-		}, nil)
+		}, &mcpsdk.StreamableHTTPOptions{
+			// POST 的 SSE 响应在慢工具调用时保持心跳；standalone GET 由下方包装禁用。
+			StreamKeepAlive: 10 * time.Second,
+			Logger:          d.app.Logger,
+		})
+		deps.MCPHandler = disableStandaloneSSE(handler)
 		mcpURL = cfg.App.BaseURL + "/mcp"
 	}
 

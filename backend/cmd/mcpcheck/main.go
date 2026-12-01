@@ -27,7 +27,7 @@ func main() {
 	endpoint := flag.String("endpoint", "http://127.0.0.1:8080/mcp", "HTTP 模式下的 MCP 端点")
 	command := flag.String("command", "./bin/deepbbs", "stdio 模式下 deepbbs 可执行文件路径")
 	timeout := flag.Duration("timeout", 20*time.Second, "整体超时时间")
-	standaloneSSE := flag.Bool("sse", false, "HTTP 模式下建立独立 SSE 流（部分客户端默认开启，用于验证 GET 流式通道）")
+	standaloneSSE := flag.Bool("sse", false, "HTTP 模式下模拟开启 standalone SSE 的客户端（服务端按规范返回 405，用于验证降级）")
 	flag.Parse()
 
 	if err := run(*mode, *endpoint, *command, *timeout, *standaloneSSE); err != nil {

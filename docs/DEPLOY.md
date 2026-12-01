@@ -120,7 +120,7 @@ systemctl reload nginx
 
 - `deepbbs.peon.top:443` → `127.0.0.1:8080`；
 - `/mcp` 单独关闭 `proxy_buffering` / `proxy_request_buffering`，`proxy_read_timeout 3600s`，
-  保证 MCP Streamable HTTP 的 SSE 长连接可用；
+  保证 MCP POST 的 SSE 响应可以流式下发；standalone GET 由应用按规范返回 405。
 - `/healthz` 不记访问日志；
 - 80 端口保留 ACME challenge 并 301 到 HTTPS；
 - 容器端口只绑定 `127.0.0.1`，不直接暴露公网。
@@ -230,7 +230,8 @@ docker compose -f docker-compose.prod.yml logs --tail=100
 
 **MCP 连不上 / SSE 不返回**
 确认 Nginx 的 `location = /mcp` 已关闭 `proxy_buffering` 与 `proxy_request_buffering`，
-并确认 `proxy_read_timeout` 足够大。
+并确认 `proxy_read_timeout` 足够大。若客户端请求 standalone GET SSE，服务端会返回
+405 让客户端降级为 POST；这是预期行为，不代表 MCP 不可用。
 
 **页面 404 但 API 正常**
 前端产物通过 `-tags embedui` 嵌入；确认镜像构建走了 Dockerfile（不是裸 `go build`），
