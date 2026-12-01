@@ -116,13 +116,33 @@ jobs:
   deploy:
     name: Deploy to server
     needs: image
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.DEPLOY_ENABLED == 'true'
+    # 注意：DEPLOY_ENABLED 的开关判断放在 job 内部。
+    # job 级 if 在 environment 生效前求值，读不到 Environment 变量；
+    # 这里在 environment 生效后再读，兼容 Repository/Environment 的 Variable 或 Secret。
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     environment: production
     permissions:
       contents: read
     steps:
+      - name: Check deploy switch
+        id: gate
+        env:
+          DEPLOY_ENABLED_VAR: ${{ vars.DEPLOY_ENABLED }}
+          DEPLOY_ENABLED_SECRET: ${{ secrets.DEPLOY_ENABLED }}
+        run: |
+          set -euo pipefail
+          value="$(printf '%s' "${DEPLOY_ENABLED_VAR:-${DEPLOY_ENABLED_SECRET:-}}" | tr '[:upper:]' '[:lower:]' | xargs)"
+          if [ "$value" = "true" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "DEPLOY_ENABLED=true，继续部署"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "DEPLOY_ENABLED=${value:-<empty>}（未启用自动部署，跳过 SSH）"
+          fi
+
       - name: Deploy over SSH
+        if: steps.gate.outputs.enabled == 'true'
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
