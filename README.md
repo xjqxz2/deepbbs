@@ -4,7 +4,7 @@
 >
 > 线上地址：<https://deepbbs.peon.top> · 服务器：`root@peon.top:/srv/deepbbs`
 
-![帖子列表页](docs/screenshots/list-desktop.png)
+![MCP 接入页](docs/screenshots/landing-desktop.png)
 
 ---
 
@@ -333,7 +333,7 @@ npm run capture                   # 生成 docs 同款截图到 test-results/scr
 - 接口契约：[SPEC.md](SPEC.md) / [SPEC_v1.0.0.md](SPEC_v1.0.0.md)
 - 需求图：Project Automation Assistant `REQ-6F7FB057`（角色、业务流、规则、模块、页面清单）
 - 设计图：Project Automation Assistant `DSGN-AFABE0C2`（列表页 + 详情页，1440px，含色值/栅格说明）
-- 验收截图：[docs/screenshots](docs/screenshots)（桌面、iPhone 11、MCP 抽屉）
+- 验收截图：[docs/screenshots](docs/screenshots)（MCP 接入页、阅读端桌面、iPhone 11、MCP 抽屉）
 - 部署手册：[docs/DEPLOY.md](docs/DEPLOY.md)（Docker、Nginx、GHCR、GH Actions）
 
 设计还原要点：深色底 `#060A13`、卡片 `#0D1524`、描边 `#1B2942`、主色 `#35E0D0`；
