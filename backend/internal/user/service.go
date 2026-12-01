@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"deepbbs/internal/auth"
+	"deepbbs/pkg/contentpolicy"
 
 	"gorm.io/gorm"
 )
@@ -99,6 +100,9 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (*User, auth.T
 	displayName, err := normalizeDisplayName(in.DisplayName, username)
 	if err != nil {
 		return nil, auth.Token{}, err
+	}
+	if contentpolicy.Check(displayName) != nil {
+		return nil, auth.Token{}, newValidationError("展示名不符合论坛规范：禁止暴力、色情、赌博、毒品以及政府/政治相关言论")
 	}
 
 	exists, err := dalExistsByUsername(s.db.WithContext(ctx), username)

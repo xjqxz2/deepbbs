@@ -252,3 +252,42 @@ func TestStats(t *testing.T) {
 		t.Fatalf("删除后帖子数应为 1，实际 %d", stats.PostCount)
 	}
 }
+
+// TestCreateRejectsContentPolicy 验证标题/正文命中内容红线时拒绝发帖。
+func TestCreateRejectsContentPolicy(t *testing.T) {
+	_, posts, alice, _ := seed(t)
+	ctx := context.Background()
+
+	cases := []struct {
+		name    string
+		title   string
+		content string
+	}{
+		{name: "正文赌博", title: "正常标题", content: "这里讨论赌博"},
+		{name: "正文色情", title: "正常标题", content: "包含色情内容"},
+		{name: "正文暴力", title: "正常标题", content: "包含暴 力内容"},
+		{name: "正文毒品", title: "正常标题", content: "包含毒品内容"},
+		{name: "标题政府", title: "政府政策讨论", content: "正常正文"},
+		{name: "正文政治", title: "正常标题", content: "这里讨论政治"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := posts.Create(ctx, alice.ID, post.CreateInput{Title: tc.title, Content: tc.content})
+			var validation *post.ValidationError
+			if !errors.As(err, &validation) {
+				t.Fatalf("应返回参数错误，实际 %v", err)
+			}
+			if !strings.Contains(validation.Message, "论坛规范") {
+				t.Fatalf("错误信息应说明内容规范: %q", validation.Message)
+			}
+		})
+	}
+
+	list, err := posts.List(ctx, post.ListQuery{})
+	if err != nil {
+		t.Fatalf("列表查询失败: %v", err)
+	}
+	if list.Total != 0 {
+		t.Fatalf("违规内容不应落库，实际 %d 篇", list.Total)
+	}
+}

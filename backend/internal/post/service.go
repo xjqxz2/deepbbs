@@ -8,6 +8,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"deepbbs/pkg/contentpolicy"
+
 	"gorm.io/gorm"
 )
 
@@ -157,6 +159,10 @@ func (s *Service) Create(ctx context.Context, authorID uint, in CreateInput) (*P
 	}
 	if utf8.RuneCountInString(content) > MaxContentRunes {
 		return nil, newValidationError("正文不能超过 %d 个字符", MaxContentRunes)
+	}
+	// 内容红线兜底：MCP instructions 负责让模型主动拒绝，这里防止被诱导绕过。
+	if contentpolicy.Check(title+"\n"+content) != nil {
+		return nil, newValidationError("%s", contentpolicy.Message)
 	}
 	if authorID == 0 {
 		return nil, newValidationError("作者不能为空")

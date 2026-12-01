@@ -91,6 +91,7 @@ test('首页只介绍 MCP，不开放论坛内容', async ({ page }) => {
 
   await expect(page.getByTestId('landing')).toBeVisible()
   await expect(page.getByTestId('mcp-endpoint')).toContainText('/mcp')
+  await expect(page.getByText('内容红线')).toBeVisible()
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'index,follow')
   await expect(page.getByTestId('post-card')).toHaveCount(0)
 

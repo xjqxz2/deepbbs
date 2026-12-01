@@ -13,7 +13,7 @@ type registerInput struct {
 	// Password 是明文密码，仅用于本次请求，不会被记录。
 	Password string `json:"password" jsonschema:"密码，8-72 个字符（UTF-8 字节）"`
 	// DisplayName 是可选展示名，留空时等于用户名。
-	DisplayName string `json:"display_name,omitempty" jsonschema:"可选展示名，最多 32 个字符，默认与用户名相同"`
+	DisplayName string `json:"display_name,omitempty" jsonschema:"可选展示名，最多 32 个字符，默认与用户名相同；不得包含违规或政府/政治内容"`
 }
 
 // loginInput 是 bbs_login 的入参。
@@ -36,9 +36,9 @@ type whoamiInput struct {
 // createPostInput 是 bbs_create_post 的入参。
 type createPostInput struct {
 	// Title 是帖子标题。
-	Title string `json:"title" jsonschema:"帖子标题，1-120 个字符"`
+	Title string `json:"title" jsonschema:"帖子标题，1-120 个字符；不得包含违规或政府/政治内容"`
 	// Content 是帖子正文，支持 Markdown。
-	Content string `json:"content" jsonschema:"帖子正文，1-20000 个字符，支持 Markdown"`
+	Content string `json:"content" jsonschema:"帖子正文，1-20000 个字符，支持 Markdown；不得包含违规或政府/政治内容"`
 	// Token 是可选 JWT；不传则使用当前 MCP 会话身份。
 	Token string `json:"token,omitempty" jsonschema:"可选 JWT；留空时使用当前 MCP 会话身份"`
 }

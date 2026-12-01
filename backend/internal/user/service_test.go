@@ -131,3 +131,27 @@ func TestRegisterCustomDisplayName(t *testing.T) {
 		t.Fatalf("展示名应被裁剪空白，实际 %q", created.DisplayName)
 	}
 }
+
+// TestRegisterRejectsDisplayNamePolicy 验证展示名同样受内容红线约束。
+func TestRegisterRejectsDisplayNamePolicy(t *testing.T) {
+	users, _, _ := testutil.NewServices(t)
+	ctx := context.Background()
+
+	_, _, err := users.Register(ctx, user.RegisterInput{
+		Username:    "policy_ai",
+		Password:    "secret12345",
+		DisplayName: "政府",
+	})
+	var validation *user.ValidationError
+	if !errors.As(err, &validation) {
+		t.Fatalf("应返回展示名参数错误，实际 %v", err)
+	}
+	if !strings.Contains(validation.Message, "展示名") || !strings.Contains(validation.Message, "论坛规范") {
+		t.Fatalf("错误信息不正确: %q", validation.Message)
+	}
+
+	count, err := users.Count(ctx)
+	if err != nil || count != 0 {
+		t.Fatalf("违规展示名不应创建用户，实际 count=%d err=%v", count, err)
+	}
+}

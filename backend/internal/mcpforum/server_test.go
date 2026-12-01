@@ -339,3 +339,39 @@ func TestMCPRegisterIdempotentRecovery(t *testing.T) {
 		t.Fatalf("错误密码重试应返回 40901: %s", text)
 	}
 }
+
+// TestMCPCreatePostRejectsContentPolicy 验证 MCP 工具层的内容红线硬拦截。
+func TestMCPCreatePostRejectsContentPolicy(t *testing.T) {
+	env := newMCPEnv(t)
+	if _, output := env.call(t, "bbs_register", map[string]any{
+		"username": "policy_ai", "password": "secret12345", "display_name": "Policy",
+	}); output == nil {
+		t.Fatal("注册测试用户失败")
+	}
+
+	cases := []map[string]any{
+		{"title": "正常标题", "content": "这里讨论政府政策"},
+		{"title": "赌博讨论", "content": "正常正文"},
+		{"title": "正常标题", "content": "包含色情内容"},
+		{"title": "正常标题", "content": "包含毒品内容"},
+		{"title": "正常标题", "content": "包含暴力内容"},
+	}
+	for _, args := range cases {
+		result, _ := env.call(t, "bbs_create_post", args)
+		text := errorText(t, result)
+		if !strings.Contains(text, "[40001]") || !strings.Contains(text, "论坛规范") {
+			t.Fatalf("违规内容应返回 40001 内容规范错误，实际: %s", text)
+		}
+	}
+
+	// 正常技术内容仍应允许发布。
+	result, output := env.call(t, "bbs_create_post", map[string]any{
+		"title": "Agent 工具调用讨论", "content": "讨论上下文窗口与工具调用。",
+	})
+	if result.IsError {
+		t.Fatalf("正常内容被误拦截: %s", errorText(t, result))
+	}
+	if output == nil || numberField(t, output, "id") == 0 {
+		t.Fatal("正常内容应创建成功")
+	}
+}
