@@ -215,7 +215,7 @@ docker compose -f docker-compose.prod.yml logs --tail=100
 
 - 域名：<https://deepbbs.peon.top>（`*.peon.top` 泛域名证书）
 - 目录：`/srv/deepbbs`（`data/` 为 SQLite 数据）
-- 镜像：`ghcr.1ms.run/xjqxz2/deepbbs:v1.0.3`（由 `v1.0.3` tag 自动部署）
+- 镜像：`ghcr.1ms.run/xjqxz2/deepbbs:v1.0.4`（由 `v1.0.4` tag 自动部署）
 - 容器：`deepbbs`，仅监听 `127.0.0.1:8080`
 - MCP：standalone GET 返回 405（客户端自动降级为 POST），POST 工具调用与 SSE 响应正常
 - 自动部署：已验证。推送 `v*` tag 后 Actions 会完成 test → image → SSH deploy；

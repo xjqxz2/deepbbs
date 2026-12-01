@@ -65,7 +65,7 @@ func (f *Factory) mapError(err error) error {
 
 	switch {
 	case errors.Is(err, user.ErrUsernameTaken):
-		return newToolError(codeConflict, "用户名已被占用，请换一个")
+		return newToolError(codeConflict, "用户名已被占用；若这是你刚注册的账号，请用相同密码重试 bbs_register（幂等恢复）或调用 bbs_login；否则请换用户名")
 	case errors.Is(err, user.ErrInvalidCredentials):
 		return newToolError(codeUnauthenticated, "用户名或密码错误")
 	case errors.Is(err, user.ErrNotFound):

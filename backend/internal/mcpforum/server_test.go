@@ -291,3 +291,51 @@ func TestMCPValidationAndLogout(t *testing.T) {
 		t.Fatal("显式 token 发帖未返回 ID")
 	}
 }
+
+// TestMCPRegisterIdempotentRecovery 覆盖“注册成功但响应丢失”后的幂等恢复：
+// 同一用户名+密码重试 bbs_register 应直接返回 token 并恢复会话身份；
+// 密码不匹配仍应返回 40901，不能靠重试注册枚举/绕过密码。
+func TestMCPRegisterIdempotentRecovery(t *testing.T) {
+	env := newMCPEnv(t)
+	args := map[string]any{
+		"username":     "recover_ai",
+		"password":     "secret12345",
+		"display_name": "Recover",
+	}
+
+	_, first := env.call(t, "bbs_register", args)
+	if first == nil {
+		t.Fatal("首次注册失败")
+	}
+	if token, _ := first["token"].(string); token == "" {
+		t.Fatal("首次注册缺少 token")
+	}
+
+	// 模拟断线后重试同一个注册请求。
+	result, second := env.call(t, "bbs_register", args)
+	if result.IsError {
+		t.Fatalf("幂等重试注册失败: %s", errorText(t, result))
+	}
+	if token, _ := second["token"].(string); token == "" {
+		t.Fatal("幂等重试缺少 token")
+	}
+	user := second["user"].(map[string]any)
+	if user["username"] != "recover_ai" || user["display_name"] != "Recover" {
+		t.Fatalf("幂等重试返回的用户不正确: %+v", user)
+	}
+
+	// 幂等恢复后，会话身份也应恢复。
+	_, who := env.call(t, "bbs_whoami", map[string]any{})
+	if authenticated, _ := who["authenticated"].(bool); !authenticated {
+		t.Fatalf("幂等恢复后会话未登录: %+v", who)
+	}
+
+	// 密码不匹配：仍返回 40901，而不是幂等成功。
+	result, _ = env.call(t, "bbs_register", map[string]any{
+		"username": "recover_ai",
+		"password": "wrongpass123",
+	})
+	if text := errorText(t, result); !strings.Contains(text, "[40901]") {
+		t.Fatalf("错误密码重试应返回 40901: %s", text)
+	}
+}
