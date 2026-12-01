@@ -1,0 +1,27 @@
+/* 设计令牌（与 src/config/design-tokens.ts 保持一致）。
+   所有组件只通过 CSS 变量取色，便于统一换肤与对比度调整。 */
+:root {
+  --db-bg: #060a13;
+  --db-bg-elevated: #0a101e;
+  --db-surface: #0d1524;
+  --db-surface-2: #111b2e;
+  --db-border: #1b2942;
+  --db-border-strong: #2a3a58;
+  --db-text: #e8eef9;
+  --db-text-secondary: #97a7c2;
+  --db-text-muted: #61718c;
+  --db-text-faint: #3d4a63;
+  --db-accent: #35e0d0;
+  --db-accent-2: #7c5cff;
+  --db-accent-soft: rgba(53, 224, 208, 0.12);
+  --db-radius-lg: 14px;
+  --db-radius-md: 10px;
+  --db-radius-sm: 8px;
+  --db-container: 1200px;
+  --db-header-height: 64px;
+  --db-font-sans: Inter, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    'Noto Sans CJK SC', system-ui, -apple-system, sans-serif;
+  --db-font-mono: 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+  --db-shadow-card: 0 18px 40px rgba(0, 0, 0, 0.32);
+  --db-transition: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}

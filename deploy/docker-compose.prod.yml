@@ -1,0 +1,27 @@
+# 生产服务器专用：只拉取 GHCR 镜像，不在服务器上构建。
+# 与根目录 docker-compose.yml 的区别：没有 build，镜像 tag 由 deploy.sh 传入。
+name: deepbbs
+
+services:
+  deepbbs:
+    image: ${DEEPBBS_IMAGE:?请在 .env 设置 DEEPBBS_IMAGE}:${DEEPBBS_IMAGE_TAG:-latest}
+    container_name: deepbbs
+    restart: unless-stopped
+    init: true
+    ports:
+      # 仅监听本机回环，外部统一由 Nginx 反代，避免容器端口直接暴露。
+      - "127.0.0.1:${DEEPBBS_PORT:-8080}:8080"
+    volumes:
+      # SQLite 数据目录；deploy.sh 会确保 uid 10001 可写。
+      - ${DEEPBBS_DATA_DIR:-/srv/deepbbs/data}:/app/data
+    env_file:
+      - .env
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      DEEPBBS_BASE_URL: ${DEEPBBS_BASE_URL:-https://deepbbs.peon.top}
+    stop_grace_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

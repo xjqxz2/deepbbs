@@ -1,0 +1,23 @@
+# 构建上下文裁剪：缓存、依赖、构建产物与文档都不需要进入镜像。
+.git
+.github
+.cache
+docs
+deploy
+*.log
+README.md
+SPEC.md
+SPEC_v1.0.0.md
+scripts
+
+frontend/node_modules
+frontend/dist
+frontend/test-results
+frontend/playwright-report
+frontend/dev.log
+frontend/.env.local
+
+backend/bin
+backend/data
+backend/*.db
+backend/web/dist

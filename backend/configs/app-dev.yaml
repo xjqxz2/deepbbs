@@ -1,0 +1,5 @@
+# 开发环境覆盖配置：在 app.yaml 之上生效。
+# 仅为演示覆盖项，正式项目可按需增删。
+log:
+  level: debug
+  format: text

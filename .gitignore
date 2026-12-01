@@ -1,0 +1,28 @@
+# 依赖与构建缓存（沙箱内尽量落在工作区，正式环境可删除）
+.cache/
+
+# Go 构建产物
+backend/bin/
+backend/data/
+backend/*.db
+backend/web/dist/
+backend/coverage.out
+
+# 前端依赖与产物
+frontend/node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+frontend/.vite/
+
+# 本地环境与日志
+*.log
+*.tsbuildinfo
+frontend/.env.local
+
+# 部署密钥与本地环境
+/.env
+deploy/.env
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,135 @@
+// Package apis 汇总 HTTP 路由与各端控制器。
+package apis
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"deepbbs/apis/c"
+	"deepbbs/apis/middleware"
+	"deepbbs/apis/responses"
+	"deepbbs/internal/auth"
+	"deepbbs/internal/post"
+	"deepbbs/internal/user"
+
+	"github.com/gin-gonic/gin"
+)
+
+// Deps 是路由装配所需的依赖。
+//
+// 全部由 bootstrap 显式注入，路由层不自行创建数据库或服务。
+type Deps struct {
+	// Logger 是结构化日志器。
+	Logger *slog.Logger
+	// Version / Commit / BuildTime 用于健康检查。
+	Version   string
+	Commit    string
+	BuildTime string
+	// StartedAt 是进程启动时间。
+	StartedAt time.Time
+	// Issuer 负责 JWT 校验。
+	Issuer *auth.Issuer
+	// Users 是用户服务。
+	Users *user.Service
+	// Posts 是帖子服务。
+	Posts *post.Service
+	// CORSOrigins 是允许跨域的来源。
+	CORSOrigins []string
+	// MCPHandler 是可选的 MCP Streamable HTTP 处理器。
+	MCPHandler http.Handler
+	// HealthCheck 是可选的依赖健康检查。
+	HealthCheck func(ctx context.Context) error
+}
+
+// NewRouter 构造 Gin 引擎并注册所有路由。
+//
+// 路由总览（与 SPEC_v1.0.0.md 一致）：
+//
+//	GET    /healthz
+//	GET    /mcp                     （可选，MCP Streamable HTTP）
+//	POST   /api/v1/auth/register
+//	POST   /api/v1/auth/login
+//	GET    /api/v1/auth/me          （鉴权）
+//	GET    /api/v1/posts
+//	GET    /api/v1/posts/:id
+//	POST   /api/v1/posts            （鉴权）
+//	DELETE /api/v1/posts/:id        （鉴权）
+//	GET    /api/v1/stats
+func NewRouter(deps Deps) *gin.Engine {
+	logger := deps.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
+
+	engine := gin.New()
+	// 请求 id 必须最先执行，后续日志与错误响应都依赖它。
+	engine.Use(
+		middleware.RequestID(),
+		middleware.Recovery(logger),
+		middleware.AccessLog(logger),
+		middleware.CORS(deps.CORSOrigins),
+	)
+
+	// 未匹配到任何 API 路由时返回统一信封，避免前端拿到 Gin 的默认文本。
+	// 非 API 路径由 NewHandler 在外层交给内嵌前端。
+	engine.NoRoute(func(c *gin.Context) {
+		responses.Fail(c, responses.CodeNotFound, "接口不存在")
+	})
+
+	healthController := c.NewHealthController(deps.Version, deps.Commit, deps.BuildTime, deps.StartedAt, deps.HealthCheck)
+	engine.GET("/healthz", healthController.Get)
+
+	// MCP 端点与 HTTP API 共用端口；由手柄自行处理 POST/GET/DELETE。
+	if deps.MCPHandler != nil {
+		engine.Any("/mcp", gin.WrapH(deps.MCPHandler))
+	}
+
+	authController := c.NewAuthController(deps.Users)
+	postController := c.NewPostController(deps.Posts)
+	statsController := c.NewStatsController(deps.Posts)
+
+	v1 := engine.Group("/api/v1")
+	{
+		// 公开接口：注册、登录、帖子列表、帖子详情、统计。
+		v1.POST("/auth/register", authController.Register)
+		v1.POST("/auth/login", authController.Login)
+		v1.GET("/posts", postController.List)
+		v1.GET("/posts/:id", postController.Get)
+		v1.GET("/stats", statsController.Get)
+
+		// 需要登录的接口：当前用户、发帖、删帖。
+		authed := v1.Group("")
+		authed.Use(middleware.Auth(deps.Issuer, deps.Users))
+		authed.GET("/auth/me", authController.Me)
+		authed.POST("/posts", postController.Create)
+		authed.DELETE("/posts/:id", postController.Delete)
+	}
+
+	return engine
+}
+
+// NewHandler 组合后端 API 与内嵌前端。
+//
+// 路由约定：
+//   - /api、/api/*、/healthz、/mcp 属于后端，交给 Gin（含中间件与统一 404）；
+//   - 其余路径交给 SPA，支持 /posts/:id 这类前端 history 路由。
+//
+// 注意：不能在 Gin 的 NoRoute 里写 200 响应——NoRoute 会预先设置 404 状态，
+// 之后再调用 WriteHeader(200) 会被 Gin 忽略，因此这里做外层分流。
+func NewHandler(engine *gin.Engine, spa http.Handler) http.Handler {
+	if spa == nil {
+		return engine
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requestPath := r.URL.Path
+		if requestPath == "/api" || strings.HasPrefix(requestPath, "/api/") ||
+			requestPath == "/healthz" || requestPath == "/mcp" {
+			engine.ServeHTTP(w, r)
+			return
+		}
+		spa.ServeHTTP(w, r)
+	})
+}

@@ -1,0 +1,14 @@
+# 生产环境覆盖配置示例（app-prod.yaml）。
+# 使用方式：DEEPBBS_ENV=prod DEEPBBS_JWT_SECRET=... ./bin/deepbbs serve
+app:
+  env: prod
+server:
+  # 生产环境按部署实际情况调整；容器内通常监听 0.0.0.0。
+  addr: "0.0.0.0:8080"
+  mode: release
+database:
+  # 生产环境不依赖 AutoMigrate，改为执行 migrations/0001_init.sql。
+  auto_migrate: false
+log:
+  level: info
+  format: json

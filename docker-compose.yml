@@ -1,0 +1,42 @@
+# 本地 Docker 构建与运行（生产形态）。
+#
+# 使用前：
+#   cp .env.example .env
+#   # 修改 .env 中的 DEEPBBS_JWT_SECRET（至少 32 位）
+#   docker compose up -d --build
+#
+# 生产服务器请使用 deploy/docker-compose.prod.yml（只拉镜像，不构建）。
+name: deepbbs
+
+services:
+  deepbbs:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VERSION: ${DEEPBBS_VERSION:-local}
+        COMMIT: ${DEEPBBS_COMMIT:-local}
+        BUILD_TIME: ${DEEPBBS_BUILD_TIME:-local}
+    image: deepbbs:${DEEPBBS_VERSION:-local}
+    container_name: deepbbs
+    restart: unless-stopped
+    init: true
+    ports:
+      # 只监听本机，外部统一走 Nginx 反代。
+      - "127.0.0.1:${DEEPBBS_PORT:-8080}:8080"
+    volumes:
+      - deepbbs-data:/app/data
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      DEEPBBS_JWT_SECRET: ${DEEPBBS_JWT_SECRET:?请先在 .env 中设置 DEEPBBS_JWT_SECRET}
+      DEEPBBS_BASE_URL: ${DEEPBBS_BASE_URL:-http://localhost:8080}
+    stop_grace_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  deepbbs-data:
+    name: deepbbs-data

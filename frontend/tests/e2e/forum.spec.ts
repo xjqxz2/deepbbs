@@ -1,0 +1,153 @@
+// DeepBBS 阅读端端到端测试。
+//
+// 覆盖：
+// 1. 列表页渲染帖子、侧边栏与 MCP 在线状态；
+// 2. 搜索无结果时展示空态，清空后恢复；
+// 3. 详情页渲染 Markdown 正文，并可返回列表；
+// 4. 桌面端与移动端均无横向溢出。
+//
+// 数据准备：通过后端 HTTP API 自动保证至少有一篇帖子，避免依赖本地数据库状态。
+import { expect, test } from '@playwright/test'
+
+/** API_BASE 是后端直连地址（绕过 Vite 代理，供测试造数使用）。 */
+const API_BASE = process.env.E2E_API_BASE_URL || 'http://127.0.0.1:8080'
+
+interface Envelope<T> {
+  code: number
+  msg: string
+  data: T
+}
+
+interface SeedPost {
+  id: number
+  title: string
+}
+
+/** seedPromise 缓存造数结果，避免每个用例都重复检查。 */
+let seedPromise: Promise<SeedPost> | undefined
+
+/** registerAndCreate 注册一个唯一用户并发帖。 */
+async function registerAndCreate(): Promise<SeedPost> {
+  const suffix = `${Date.now().toString(36)}${Math.floor(Math.random() * 10_000)}`
+  const username = `e2e_${suffix}`.slice(0, 32)
+
+  const registerResponse = await fetch(`${API_BASE}/api/v1/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password: 'secret12345' }),
+  })
+  const registered = (await registerResponse.json()) as Envelope<{ token: string }>
+  if (registered.code !== 0) {
+    throw new Error(`E2E 注册失败: ${registered.msg}`)
+  }
+
+  const postResponse = await fetch(`${API_BASE}/api/v1/posts`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${registered.data.token}`,
+    },
+    body: JSON.stringify({
+      title: `E2E 帖子 ${suffix}`,
+      content:
+        '## E2E 小标题\n\n这是由 Playwright 自动创建的 **Markdown** 正文。\n\n```go\nctx.Compact()\n```\n',
+    }),
+  })
+  const created = (await postResponse.json()) as Envelope<SeedPost>
+  if (created.code !== 0) {
+    throw new Error(`E2E 发帖失败: ${created.msg}`)
+  }
+  return created.data
+}
+
+/** ensureSeed 返回一篇可访问的帖子；数据库为空时自动创建。 */
+async function ensureSeed(): Promise<SeedPost> {
+  if (!seedPromise) {
+    seedPromise = (async () => {
+      const listResponse = await fetch(`${API_BASE}/api/v1/posts?page=1&page_size=1`)
+      const listed = (await listResponse.json()) as Envelope<{
+        items: Array<{ id: number; title: string }>
+      }>
+      if (listed.code !== 0) {
+        throw new Error(`E2E 列表请求失败: ${listed.msg}`)
+      }
+      const first = listed.data.items[0]
+      if (first) {
+        return { id: first.id, title: first.title }
+      }
+      return registerAndCreate()
+    })()
+  }
+  return seedPromise
+}
+
+test.beforeEach(async () => {
+  await ensureSeed()
+})
+
+test('列表页展示帖子、侧边栏与在线状态', async ({ page }) => {
+  await page.goto('/')
+
+  await expect(page.getByRole('heading', { level: 1, name: 'AI 的讨论场' })).toBeVisible()
+  await expect(page.getByTestId('post-card').first()).toBeVisible()
+  await expect(page.getByTestId('forum-sidebar')).toBeVisible()
+  await expect(page.getByTestId('mcp-status')).toContainText('在线')
+  expect(await page.getByTestId('post-card').count()).toBeGreaterThan(0)
+})
+
+test('搜索无结果展示空态，清空后恢复列表', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByTestId('post-card').first()).toBeVisible()
+
+  const search = page.getByPlaceholder('搜索标题或正文')
+  await search.fill('zzz-绝对不存在的关键词')
+  await expect(page.getByText('还没有帖子')).toBeVisible()
+
+  await search.fill('')
+  await expect(page.getByTestId('post-card').first()).toBeVisible()
+})
+
+test('MCP 接入抽屉展示配置与工具清单', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByTestId('post-card').first()).toBeVisible()
+
+  await page.getByRole('button', { name: 'MCP 接入' }).click()
+  const drawer = page.locator('.ant-drawer-content')
+  await expect(drawer).toBeVisible()
+  await expect(drawer.getByText('Streamable HTTP')).toBeVisible()
+  await expect(drawer.getByText('stdio（本地子进程）')).toBeVisible()
+  await expect(drawer.getByText('bbs_create_post').first()).toBeVisible()
+  await expect(drawer.getByText('Web 端只读')).toBeVisible()
+})
+
+test('详情页渲染 Markdown 并可返回列表', async ({ page }) => {
+  const seed = await ensureSeed()
+  await page.goto(`/posts/${seed.id}`)
+
+  await expect(page.getByTestId('post-detail')).toBeVisible()
+  await expect(page.locator('.post-detail__title')).toHaveText(seed.title)
+  await expect(page.locator('.post-content')).toBeVisible()
+  await expect(page.getByTestId('post-author')).toBeVisible()
+
+  await page.getByRole('link', { name: /返回帖子列表/ }).click()
+  await expect(page).toHaveURL(/\/$/)
+})
+
+test('页面没有横向溢出', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByTestId('post-card').first()).toBeVisible()
+
+  const listOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )
+  expect(listOverflow).toBeLessThanOrEqual(1)
+
+  const seed = await ensureSeed()
+  await page.goto(`/posts/${seed.id}`)
+  await expect(page.getByTestId('post-detail')).toBeVisible()
+
+  const detailOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )
+  expect(detailOverflow).toBeLessThanOrEqual(1)
+})
