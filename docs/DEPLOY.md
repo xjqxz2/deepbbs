@@ -170,6 +170,9 @@ SKIP_PULL=1 ./deploy.sh local
 | `DEPLOY_ENABLED` | `true` |
 | `DEPLOY_PATH` | `/srv/deepbbs`（可选，默认即此值） |
 
+> `DEPLOY_ENABLED` 在 deploy job 内部、environment 生效后读取，放在
+> Repository 或 Environment 的 Variables / Secrets 均可；大小写与首尾空格会被归一化。
+
 之后打 tag 触发：
 
 ```bash
@@ -212,10 +215,10 @@ docker compose -f docker-compose.prod.yml logs --tail=100
 
 - 域名：<https://deepbbs.peon.top>（`*.peon.top` 泛域名证书）
 - 目录：`/srv/deepbbs`（`data/` 为 SQLite 数据）
-- 镜像：`ghcr.1ms.run/xjqxz2/deepbbs:latest`
+- 镜像：`ghcr.1ms.run/xjqxz2/deepbbs:v1.0.2`（由 `v1.0.2` tag 自动部署）
 - 容器：`deepbbs`，仅监听 `127.0.0.1:8080`
-- 自动部署：需要在 GitHub 仓库配置上文 Secrets/Variables 后，推送 `v*` tag 生效；
-  未配置时 deploy job 会跳过，可手动执行 `./deploy.sh <tag>`。
+- 自动部署：已验证。推送 `v*` tag 后 Actions 会完成 test → image → SSH deploy；
+  服务器更新后自动做 SQLite 备份、健康检查与旧镜像清理。
 
 ## 8. 常见问题
 
