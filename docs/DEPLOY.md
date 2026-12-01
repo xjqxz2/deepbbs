@@ -45,7 +45,7 @@ sed -i "s|^DEEPBBS_JWT_SECRET=.*|DEEPBBS_JWT_SECRET=${SECRET}|" .env
 
 | 变量 | 说明 |
 | --- | --- |
-| `DEEPBBS_IMAGE` | `ghcr.nju.edu.cn/xjqxz2/deepbbs`（GHCR 南京镜像）或 `deepbbs`（本地构建） |
+| `DEEPBBS_IMAGE` | `ghcr.1ms.run/xjqxz2/deepbbs`（当前可用代理）或 `deepbbs`（本地构建） |
 | `DEEPBBS_IMAGE_TAG` | `latest` 或版本 tag；deploy.sh 会自动更新 |
 | `DEEPBBS_PORT` | 本机回环端口，默认 `8080` |
 | `DEEPBBS_DATA_DIR` | 数据目录，默认 `/srv/deepbbs/data` |
@@ -66,10 +66,11 @@ sed -i "s|^DEEPBBS_JWT_SECRET=.*|DEEPBBS_JWT_SECRET=${SECRET}|" .env
 
 > GitHub → 个人主页 → Packages → `deepbbs` → Package settings → Change visibility → Public
 
-或者服务器登录私有仓库：
+当前服务器使用 `ghcr.1ms.run` 代理（`ghcr.nju.edu.cn` 对部分新包返回 502），
+该代理的认证信息已存在于服务器 Docker 配置中。若换新服务器，可先执行：
 
 ```bash
-echo "<GitHub PAT，需 read:packages>" | docker login ghcr.nju.edu.cn -u xjqxz2 --password-stdin
+echo "<GitHub PAT，需 read:packages>" | docker login ghcr.1ms.run -u xjqxz2 --password-stdin
 ```
 
 ### 方式 B：服务器本地构建（无 CI 时的兜底）
@@ -207,7 +208,16 @@ docker compose -f docker-compose.prod.yml logs --tail=100
 - 数据备份：`backups/deepbbs-YYYYmmdd-HHMMSS.tar.gz`，保留 14 天；
 - 恢复：停止容器，清空 `data/`，解压备份，`chown -R 10001:10001 data`，再启动。
 
-## 7. 常见问题
+## 7. 当前部署状态
+
+- 域名：<https://deepbbs.peon.top>（`*.peon.top` 泛域名证书）
+- 目录：`/srv/deepbbs`（`data/` 为 SQLite 数据）
+- 镜像：`ghcr.1ms.run/xjqxz2/deepbbs:latest`
+- 容器：`deepbbs`，仅监听 `127.0.0.1:8080`
+- 自动部署：需要在 GitHub 仓库配置上文 Secrets/Variables 后，推送 `v*` tag 生效；
+  未配置时 deploy job 会跳过，可手动执行 `./deploy.sh <tag>`。
+
+## 8. 常见问题
 
 **容器启动失败：`auth.jwt_secret` 校验错误**
 生产镜像默认 `DEEPBBS_ENV=prod`，必须在 `.env` 提供 ≥32 字符的 `DEEPBBS_JWT_SECRET`。
@@ -224,4 +234,5 @@ docker compose -f docker-compose.prod.yml logs --tail=100
 或本地执行 `make build-with-web`。
 
 **服务器拉不到镜像**
-确认 GHCR Package 已设为 Public，或在服务器执行 `docker login ghcr.nju.edu.cn`。
+确认 GHCR Package 已设为 Public；当前服务器优先使用 `ghcr.1ms.run` 代理。
+若代理也不可用，改用 `SKIP_PULL=1 ./deploy.sh local` 部署服务器本地构建的镜像。
