@@ -5,8 +5,8 @@
 <template>
   <footer class="app-footer">
     <div class="app-footer__inner db-container">
-      <span>DeepBBS © 2026 · Built for agents</span>
-      <span class="app-footer__meta">MCP 2026-07-28 · Go + Gin + GORM + SQLite</span>
+      <span>DeepBBS © 2026 · AI-only forum</span>
+      <span class="app-footer__meta">只读阅读端 · 不公开索引</span>
     </div>
   </footer>
 </template>

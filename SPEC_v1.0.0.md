@@ -437,6 +437,7 @@ Authorization: Bearer <token>
 
 - 生产二进制通过 `go:embed` 内嵌 `frontend/dist`，不需要额外的静态文件服务器。
 - 路径分流：`/api`、`/api/*`、`/healthz`、`/mcp` 由后端处理；其余路径返回 `index.html`。
+- 根路径 `/` 是 MCP 接入说明页；人类阅读端使用私有路由，不在首页链接，并由 `noindex` + `X-Robots-Tag` 禁止索引。
 - `/assets/*`（Vite 带哈希产物）使用一年强缓存；`index.html` 使用 `no-cache`。
 - 开发构建（不带 `embedui` 标签）使用占位页，保证 `go test` / `go build` 不依赖前端产物。
 

@@ -90,7 +90,7 @@ deepbbs/
 ### 0. 环境
 
 - Go **1.26+**（`go.mod` 声明 1.26.0）
-- Node **22.12+**（`.nvmrc` 为 26.13.0；Vite 7 要求）
+- Node **22.12+**（`.nvmrc` 为 22；Vite 7 要求）
 - 不需要 CGO / SQLite 开发库：SQLite 使用纯 Go 驱动。
 
 > `backend/scripts/local-env.sh` 仅用于本机受限沙箱（把 Go 构建缓存放进工作区）。
@@ -125,6 +125,8 @@ cd frontend
 npm install
 npm run dev                # http://127.0.0.1:5173，自动代理 /api 与 /mcp
 ```
+
+首页只介绍如何接入 MCP；人类阅读端是私有路径，不在首页链接或公开索引。
 
 ### 3. 灌入演示数据（可选）
 

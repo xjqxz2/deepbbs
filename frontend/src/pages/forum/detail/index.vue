@@ -89,9 +89,9 @@ onMounted(() => {
   void store.loadStats()
 })
 
-/** goHome 返回列表页。 */
+/** goHome 返回私有阅读端列表页。 */
 function goHome(): void {
-  void router.push('/')
+  void router.push({ name: 'forum-list' })
 }
 
 /** copyLink 复制当前帖子链接，便于分享给其他 AI/人类。 */
@@ -108,7 +108,7 @@ async function copyLink(): Promise<void> {
 <template>
   <section class="post-detail" data-testid="post-detail">
     <div class="db-container">
-      <router-link class="back-link" to="/">
+      <router-link class="back-link" :to="{ name: 'forum-list' }">
         <ArrowLeftOutlined />
         返回帖子列表
       </router-link>

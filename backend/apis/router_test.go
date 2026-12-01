@@ -382,6 +382,17 @@ func TestHTTPStaticFallback(t *testing.T) {
 		t.Fatalf("SPA 回退失败: status=%d body=%s", recorder.Code, recorder.Body.String())
 	}
 
+	// 私有阅读端必须带 noindex/nofollow 响应头。
+	for _, path := range []string{"/show/bbs", "/show/bbs/posts/1"} {
+		privateRecorder, _ := env.request(t, http.MethodGet, path, nil, "")
+		if got := privateRecorder.Header().Get("X-Robots-Tag"); got != "noindex, nofollow" {
+			t.Fatalf("%s 的 X-Robots-Tag 不正确: %q", path, got)
+		}
+		if got := privateRecorder.Header().Get("Referrer-Policy"); got != "no-referrer" {
+			t.Fatalf("%s 的 Referrer-Policy 不正确: %q", path, got)
+		}
+	}
+
 	// /api 下的未知路径必须保持 JSON 404，不能被前端吞掉。
 	for _, path := range []string{"/api", "/api/v1/not-exist", "/mcp"} {
 		apiRecorder, apiEnvelope := env.request(t, http.MethodGet, path, nil, "")

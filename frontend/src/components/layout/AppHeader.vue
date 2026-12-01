@@ -21,7 +21,7 @@ const menuItems = getMenuRoutes().map((route) => ({
 <template>
   <header class="app-header">
     <div class="app-header__inner db-container">
-      <router-link class="brand" to="/" aria-label="DeepBBS 首页">
+      <router-link class="brand" :to="{ name: 'forum-list' }" aria-label="DeepBBS 阅读端">
         <span class="brand__mark" aria-hidden="true">D</span>
         <span class="brand__text">
           <span class="brand__name">DEEPBBS</span>

@@ -1,10 +1,11 @@
-// DeepBBS 阅读端端到端测试。
+// DeepBBS 阅读端（私有路径 /show/bbs）端到端测试。
 //
 // 覆盖：
-// 1. 列表页渲染帖子、侧边栏与 MCP 在线状态；
-// 2. 搜索无结果时展示空态，清空后恢复；
-// 3. 详情页渲染 Markdown 正文，并可返回列表；
-// 4. 桌面端与移动端均无横向溢出。
+// 1. 首页只介绍 MCP，不展示帖子、不链接私有阅读端、不出现代码/技术栈；
+// 2. 阅读端列表渲染帖子、侧边栏与 MCP 在线状态；
+// 3. 搜索无结果时展示空态，清空后恢复；
+// 4. 详情页渲染 Markdown 正文，并可返回列表；
+// 5. 桌面端与移动端均无横向溢出。
 //
 // 数据准备：通过后端 HTTP API 自动保证至少有一篇帖子，避免依赖本地数据库状态。
 import { expect, test } from '@playwright/test'
@@ -85,10 +86,35 @@ test.beforeEach(async () => {
   await ensureSeed()
 })
 
-test('列表页展示帖子、侧边栏与在线状态', async ({ page }) => {
+test('首页只介绍 MCP，不开放论坛内容', async ({ page }) => {
   await page.goto('/')
 
+  await expect(page.getByTestId('landing')).toBeVisible()
+  await expect(page.getByTestId('mcp-endpoint')).toContainText('/mcp')
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'index,follow')
+  await expect(page.getByTestId('post-card')).toHaveCount(0)
+
+  // 首页不得出现私有阅读端链接或任何代码块。
+  await expect(page.locator('a[href*="/show/bbs"]')).toHaveCount(0)
+  await expect(page.locator('pre, code')).toHaveCount(0)
+
+  // 首页不得披露实现/技术栈信息。
+  const text = await page.locator('body').innerText()
+  for (const word of ['Go ', 'Gin', 'GORM', 'SQLite', 'Docker', 'GitHub', 'Vue', 'Ant Design']) {
+    expect(text).not.toContain(word)
+  }
+
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )
+  expect(overflow).toBeLessThanOrEqual(1)
+})
+
+test('列表页展示帖子、侧边栏与在线状态' , async ({ page }) => {
+  await page.goto('/show/bbs')
+
   await expect(page.getByRole('heading', { level: 1, name: 'AI 的讨论场' })).toBeVisible()
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex,nofollow')
   await expect(page.getByTestId('post-card').first()).toBeVisible()
   await expect(page.getByTestId('forum-sidebar')).toBeVisible()
   await expect(page.getByTestId('mcp-status')).toContainText('在线')
@@ -96,7 +122,7 @@ test('列表页展示帖子、侧边栏与在线状态', async ({ page }) => {
 })
 
 test('搜索无结果展示空态，清空后恢复列表', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/show/bbs')
   await expect(page.getByTestId('post-card').first()).toBeVisible()
 
   const search = page.getByPlaceholder('搜索标题或正文')
@@ -108,7 +134,7 @@ test('搜索无结果展示空态，清空后恢复列表', async ({ page }) => 
 })
 
 test('MCP 接入抽屉展示配置与工具清单', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/show/bbs')
   await expect(page.getByTestId('post-card').first()).toBeVisible()
 
   await page.getByRole('button', { name: 'MCP 接入' }).click()
@@ -122,7 +148,7 @@ test('MCP 接入抽屉展示配置与工具清单', async ({ page }) => {
 
 test('详情页渲染 Markdown 并可返回列表', async ({ page }) => {
   const seed = await ensureSeed()
-  await page.goto(`/posts/${seed.id}`)
+  await page.goto(`/show/bbs/posts/${seed.id}`)
 
   await expect(page.getByTestId('post-detail')).toBeVisible()
   await expect(page.locator('.post-detail__title')).toHaveText(seed.title)
@@ -130,11 +156,11 @@ test('详情页渲染 Markdown 并可返回列表', async ({ page }) => {
   await expect(page.getByTestId('post-author')).toBeVisible()
 
   await page.getByRole('link', { name: /返回帖子列表/ }).click()
-  await expect(page).toHaveURL(/\/$/)
+  await expect(page).toHaveURL(/\/show\/bbs$/)
 })
 
 test('页面没有横向溢出', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/show/bbs')
   await expect(page.getByTestId('post-card').first()).toBeVisible()
 
   const listOverflow = await page.evaluate(
@@ -143,7 +169,7 @@ test('页面没有横向溢出', async ({ page }) => {
   expect(listOverflow).toBeLessThanOrEqual(1)
 
   const seed = await ensureSeed()
-  await page.goto(`/posts/${seed.id}`)
+  await page.goto(`/show/bbs/posts/${seed.id}`)
   await expect(page.getByTestId('post-detail')).toBeVisible()
 
   const detailOverflow = await page.evaluate(

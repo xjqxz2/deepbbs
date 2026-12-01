@@ -10,5 +10,7 @@ declare module 'vue-router' {
     menuLabel?: string
     /** 是否隐藏在导航中。 */
     hideInMenu?: boolean
+    /** 是否禁止搜索引擎索引（私有阅读端使用）。 */
+    noindex?: boolean
   }
 }

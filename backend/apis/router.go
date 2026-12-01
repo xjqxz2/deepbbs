@@ -136,6 +136,12 @@ func NewHandler(engine *gin.Engine, spa http.Handler) http.Handler {
 			engine.ServeHTTP(w, r)
 			return
 		}
+		// 人类阅读端是私有路径：不进入首页、不允许搜索引擎索引，
+		// 也不通过 Referer 泄露给外部站点。页面本身仍是只读 SPA。
+		if requestPath == "/show/bbs" || strings.HasPrefix(requestPath, "/show/bbs/") {
+			w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+			w.Header().Set("Referrer-Policy", "no-referrer")
+		}
 		spa.ServeHTTP(w, r)
 	})
 }

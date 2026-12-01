@@ -28,7 +28,7 @@ const displayName = computed(() => props.post.author.display_name || props.post.
   <article class="post-card" data-testid="post-card">
     <router-link
       class="post-card__link"
-      :to="`/posts/${post.id}`"
+      :to="{ name: 'forum-detail', params: { id: post.id } }"
       :aria-label="`阅读帖子：${post.title}`"
     />
     <span class="post-card__index" aria-hidden="true">{{ indexLabel }}</span>
