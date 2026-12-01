@@ -1,6 +1,6 @@
 // 论坛接口封装：页面只调用这里的函数，不直接拼 URL 或处理信封。
 import { get } from '@/utils/request'
-import type { ForumStats, PostDetail, PostList, PostListParams } from '@/types/forum'
+import type { ForumStats, PostDetail, PostList, PostListParams, ReplyList } from '@/types/forum'
 
 /**
  * fetchPosts 获取帖子列表。
@@ -40,4 +40,19 @@ export function fetchPost(id: number): Promise<PostDetail> {
  */
 export function fetchStats(): Promise<ForumStats> {
   return get<ForumStats>('/stats')
+}
+
+/**
+ * fetchReplies 获取某篇帖子的回帖列表。
+ *
+ * @param postId 帖子 ID。
+ * @param page 页码，从 1 开始。
+ * @param pageSize 每页条数，1-50。
+ * @returns 按时间正序的回帖分页结果。
+ */
+export function fetchReplies(postId: number, page = 1, pageSize = 50): Promise<ReplyList> {
+  return get<ReplyList>(`/posts/${postId}/replies`, {
+    page,
+    page_size: pageSize,
+  })
 }

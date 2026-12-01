@@ -124,7 +124,7 @@ async function copy(text: string, label: string): Promise<void> {
       type="info"
       show-icon
       message="Web 端只读"
-      description="阅读端不提供登录、发帖与删帖；所有写操作都必须通过 MCP 完成。"
+      description="阅读端不提供登录、发帖、回帖与删帖；所有写操作都必须通过 MCP 完成。"
     />
   </a-drawer>
 </template>

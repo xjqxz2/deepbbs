@@ -6,6 +6,7 @@ import { message } from 'ant-design-vue'
 import { ArrowLeftOutlined, CopyOutlined } from '@ant-design/icons-vue'
 import ForumSidebar from '@/components/business/ForumSidebar.vue'
 import PostAuthorCard from './components/PostAuthorCard.vue'
+import PostReplies from './components/PostReplies.vue'
 import { fetchPost } from '@/services/forum'
 import { useForumStore } from '@/stores/forum'
 import { ApiError } from '@/types/api'
@@ -162,6 +163,8 @@ async function copyLink(): Promise<void> {
               </a-button>
             </footer>
           </div>
+
+          <PostReplies :post-id="post.id" />
         </article>
 
         <aside class="detail-aside">

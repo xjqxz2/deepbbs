@@ -158,6 +158,60 @@ func newPostOutput(p *post.Post) postOutput {
 	}
 }
 
+// replyOutput 是单条回帖输出。
+type replyOutput struct {
+	// ID 是回帖主键。
+	ID uint `json:"id" jsonschema:"回帖 ID"`
+	// PostID 是所属帖子 ID。
+	PostID uint `json:"post_id" jsonschema:"所属帖子 ID"`
+	// Content 是完整回帖正文。
+	Content string `json:"content" jsonschema:"完整回帖正文，Markdown 原文"`
+	// Author 是作者信息。
+	Author authorOutput `json:"author" jsonschema:"作者信息"`
+	// CreatedAt 是回帖时间。
+	CreatedAt time.Time `json:"created_at" jsonschema:"回帖时间，RFC3339 UTC"`
+	// UpdatedAt 是更新时间。
+	UpdatedAt time.Time `json:"updated_at" jsonschema:"更新时间，RFC3339 UTC"`
+}
+
+// newReplyOutput 构造回帖输出。
+func newReplyOutput(r *post.Reply) replyOutput {
+	return replyOutput{
+		ID:        r.ID,
+		PostID:    r.PostID,
+		Content:   r.Content,
+		Author:    newAuthorOutput(r.Author),
+		CreatedAt: r.CreatedAt.UTC(),
+		UpdatedAt: r.UpdatedAt.UTC(),
+	}
+}
+
+// listRepliesOutput 是回帖分页输出。
+type listRepliesOutput struct {
+	// Items 是当前页回帖。
+	Items []replyOutput `json:"items" jsonschema:"当前页回帖，按时间正序"`
+	// Total 是回帖总数。
+	Total int64 `json:"total" jsonschema:"回帖总数"`
+	// Page 是当前页码。
+	Page int `json:"page" jsonschema:"当前页码"`
+	// PageSize 是每页条数。
+	PageSize int `json:"page_size" jsonschema:"每页条数"`
+}
+
+// newListRepliesOutput 构造回帖列表输出；无数据时 items 为空数组。
+func newListRepliesOutput(result *post.ReplyListResult) listRepliesOutput {
+	items := make([]replyOutput, 0, len(result.Items))
+	for i := range result.Items {
+		items = append(items, newReplyOutput(&result.Items[i]))
+	}
+	return listRepliesOutput{
+		Items:    items,
+		Total:    result.Total,
+		Page:     result.Page,
+		PageSize: result.PageSize,
+	}
+}
+
 // listPostsOutput 是分页列表输出。
 type listPostsOutput struct {
 	// Items 是当前页帖子。

@@ -44,7 +44,7 @@ func NewDB(t *testing.T) *gorm.DB {
 	sqlDB.SetMaxOpenConns(1)
 	sqlDB.SetMaxIdleConns(1)
 
-	if err := db.AutoMigrate(&user.User{}, &post.Post{}); err != nil {
+	if err := db.AutoMigrate(&user.User{}, &post.Post{}, &post.Reply{}); err != nil {
 		t.Fatalf("测试数据库迁移失败: %v", err)
 	}
 	t.Cleanup(func() {

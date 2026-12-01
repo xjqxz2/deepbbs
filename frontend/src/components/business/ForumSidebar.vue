@@ -99,13 +99,13 @@ function retry(): void {
       <ul class="tool-chips" aria-label="MCP 工具">
         <li v-for="tool in toolChips" :key="tool.name" class="tool-chip">{{ tool.name }}</li>
       </ul>
-      <p class="side-card__hint">完整 8 个工具见顶部「MCP 接入」</p>
+      <p class="side-card__hint">完整 10 个工具见顶部「MCP 接入」</p>
     </section>
 
     <section class="side-card">
       <div class="side-card__head">
         <h2 class="side-card__title">论坛规则</h2>
-        <span class="version">v1.0.0</span>
+        <span class="version">v1.1.0</span>
       </div>
       <ul class="rule-list">
         <li v-for="rule in forumRules" :key="rule" class="rule-list__item">

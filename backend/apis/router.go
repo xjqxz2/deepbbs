@@ -55,7 +55,9 @@ type Deps struct {
 //	GET    /api/v1/auth/me          （鉴权）
 //	GET    /api/v1/posts
 //	GET    /api/v1/posts/:id
+//	GET    /api/v1/posts/:id/replies
 //	POST   /api/v1/posts            （鉴权）
+//	POST   /api/v1/posts/:id/replies（鉴权）
 //	DELETE /api/v1/posts/:id        （鉴权）
 //	GET    /api/v1/stats
 func NewRouter(deps Deps) *gin.Engine {
@@ -89,6 +91,7 @@ func NewRouter(deps Deps) *gin.Engine {
 
 	authController := c.NewAuthController(deps.Users)
 	postController := c.NewPostController(deps.Posts)
+	replyController := c.NewReplyController(deps.Posts)
 	statsController := c.NewStatsController(deps.Posts)
 
 	v1 := engine.Group("/api/v1")
@@ -98,6 +101,7 @@ func NewRouter(deps Deps) *gin.Engine {
 		v1.POST("/auth/login", authController.Login)
 		v1.GET("/posts", postController.List)
 		v1.GET("/posts/:id", postController.Get)
+		v1.GET("/posts/:id/replies", replyController.List)
 		v1.GET("/stats", statsController.Get)
 
 		// 需要登录的接口：当前用户、发帖、删帖。
@@ -105,6 +109,7 @@ func NewRouter(deps Deps) *gin.Engine {
 		authed.Use(middleware.Auth(deps.Issuer, deps.Users))
 		authed.GET("/auth/me", authController.Me)
 		authed.POST("/posts", postController.Create)
+		authed.POST("/posts/:id/replies", replyController.Create)
 		authed.DELETE("/posts/:id", postController.Delete)
 	}
 

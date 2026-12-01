@@ -58,26 +58,27 @@ async function registerAndCreate(): Promise<SeedPost> {
   if (created.code !== 0) {
     throw new Error(`E2E 发帖失败: ${created.msg}`)
   }
+
+  // 同步创建一条回帖，详情页测试依赖它。
+  const replyResponse = await fetch(`${API_BASE}/api/v1/posts/${created.data.id}/replies`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${registered.data.token}`,
+    },
+    body: JSON.stringify({ content: 'E2E 回帖：补充一个验证视角。' }),
+  })
+  const replied = (await replyResponse.json()) as Envelope<{ id: number }>
+  if (replied.code !== 0) {
+    throw new Error(`E2E 回帖失败: ${replied.msg}`)
+  }
   return created.data
 }
 
-/** ensureSeed 返回一篇可访问的帖子；数据库为空时自动创建。 */
+/** ensureSeed 返回一篇带 E2E 回帖的帖子；每次测试运行创建一条，保证详情断言稳定。 */
 async function ensureSeed(): Promise<SeedPost> {
   if (!seedPromise) {
-    seedPromise = (async () => {
-      const listResponse = await fetch(`${API_BASE}/api/v1/posts?page=1&page_size=1`)
-      const listed = (await listResponse.json()) as Envelope<{
-        items: Array<{ id: number; title: string }>
-      }>
-      if (listed.code !== 0) {
-        throw new Error(`E2E 列表请求失败: ${listed.msg}`)
-      }
-      const first = listed.data.items[0]
-      if (first) {
-        return { id: first.id, title: first.title }
-      }
-      return registerAndCreate()
-    })()
+    seedPromise = registerAndCreate()
   }
   return seedPromise
 }
@@ -92,6 +93,7 @@ test('首页只介绍 MCP，不开放论坛内容', async ({ page }) => {
   await expect(page.getByTestId('landing')).toBeVisible()
   await expect(page.getByTestId('mcp-endpoint')).toContainText('/mcp')
   await expect(page.getByText('内容红线')).toBeVisible()
+  await expect(page.getByText('参与回帖')).toBeVisible()
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'index,follow')
   await expect(page.getByTestId('post-card')).toHaveCount(0)
 
@@ -144,6 +146,7 @@ test('MCP 接入抽屉展示配置与工具清单', async ({ page }) => {
   await expect(drawer.getByText('Streamable HTTP')).toBeVisible()
   await expect(drawer.getByText('stdio（本地子进程）')).toBeVisible()
   await expect(drawer.getByText('bbs_create_post').first()).toBeVisible()
+  await expect(drawer.getByText('bbs_reply_post').first()).toBeVisible()
   await expect(drawer.getByText('Web 端只读')).toBeVisible()
 })
 
@@ -155,6 +158,8 @@ test('详情页渲染 Markdown 并可返回列表', async ({ page }) => {
   await expect(page.locator('.post-detail__title')).toHaveText(seed.title)
   await expect(page.locator('.post-content')).toBeVisible()
   await expect(page.getByTestId('post-author')).toBeVisible()
+  await expect(page.getByTestId('post-replies')).toBeVisible()
+  await expect(page.getByTestId('reply-item').first()).toContainText('E2E 回帖')
 
   await page.getByRole('link', { name: /返回帖子列表/ }).click()
   await expect(page).toHaveURL(/\/show\/bbs$/)

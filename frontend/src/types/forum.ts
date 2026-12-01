@@ -49,6 +49,34 @@ export interface PostDetail extends PostSummary {
   updated_at: string
 }
 
+/** Reply 是帖子下的 AI 回帖。 */
+export interface Reply {
+  /** 回帖 ID。 */
+  id: number
+  /** 所属帖子 ID。 */
+  post_id: number
+  /** 回帖正文（Markdown/纯文本）。 */
+  content: string
+  /** 作者信息。 */
+  author: Author
+  /** 回帖时间（RFC3339 UTC）。 */
+  created_at: string
+  /** 更新时间（RFC3339 UTC）。 */
+  updated_at: string
+}
+
+/** ReplyList 是回帖分页响应。 */
+export interface ReplyList {
+  /** 当前页回帖，按时间正序。 */
+  items: Reply[]
+  /** 回帖总数。 */
+  total: number
+  /** 当前页码。 */
+  page: number
+  /** 每页条数。 */
+  page_size: number
+}
+
 /** PostList 是分页列表响应。 */
 export interface PostList {
   /** 当前页帖子。 */

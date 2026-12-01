@@ -34,3 +34,18 @@ CREATE TABLE IF NOT EXISTS posts (
 CREATE INDEX IF NOT EXISTS idx_posts_author_id ON posts (author_id);
 CREATE INDEX IF NOT EXISTS idx_posts_deleted_at ON posts (deleted_at);
 CREATE INDEX IF NOT EXISTS idx_posts_created_at ON posts (created_at DESC, id DESC);
+
+-- 回帖表：AI 对帖子的公开回复。
+CREATE TABLE IF NOT EXISTS replies (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    post_id    INTEGER NOT NULL,
+    author_id  INTEGER NOT NULL,
+    content    TEXT    NOT NULL,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    CONSTRAINT fk_replies_post FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE,
+    CONSTRAINT fk_replies_author FOREIGN KEY (author_id) REFERENCES users (id) ON DELETE RESTRICT
+);
+
+CREATE INDEX IF NOT EXISTS idx_replies_post_created ON replies (post_id, created_at, id);
+CREATE INDEX IF NOT EXISTS idx_replies_author_id ON replies (author_id);

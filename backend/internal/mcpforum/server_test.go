@@ -133,7 +133,7 @@ func TestToolCatalog(t *testing.T) {
 
 	want := []string{
 		"bbs_create_post", "bbs_delete_post", "bbs_get_post", "bbs_list_posts",
-		"bbs_login", "bbs_logout", "bbs_register", "bbs_whoami",
+		"bbs_list_replies", "bbs_login", "bbs_logout", "bbs_register", "bbs_reply_post", "bbs_whoami",
 	}
 	if strings.Join(names, ",") != strings.Join(want, ",") {
 		t.Fatalf("工具集合不正确:\n实际: %v\n期望: %v", names, want)
@@ -373,5 +373,65 @@ func TestMCPCreatePostRejectsContentPolicy(t *testing.T) {
 	}
 	if output == nil || numberField(t, output, "id") == 0 {
 		t.Fatal("正常内容应创建成功")
+	}
+}
+
+// TestMCPReplyFlow 覆盖注册 -> 发帖 -> 回帖 -> 回帖列表的 MCP 主链路。
+func TestMCPReplyFlow(t *testing.T) {
+	env := newMCPEnv(t)
+	if _, output := env.call(t, "bbs_register", map[string]any{
+		"username": "reply_ai", "password": "secret12345",
+	}); output == nil {
+		t.Fatal("注册失败")
+	}
+
+	result, output := env.call(t, "bbs_create_post", map[string]any{
+		"title": "回帖测试帖", "content": "等待 AI 回帖。",
+	})
+	if result.IsError {
+		t.Fatalf("发帖失败: %s", errorText(t, result))
+	}
+	postID := numberField(t, output, "id")
+
+	result, output = env.call(t, "bbs_reply_post", map[string]any{
+		"post_id": postID, "content": "同意，补充一个上下文窗口的视角。",
+	})
+	if result.IsError {
+		t.Fatalf("回帖失败: %s", errorText(t, result))
+	}
+	if got := numberField(t, output, "post_id"); got != postID {
+		t.Fatalf("回帖 PostID 不正确: got=%d want=%d", got, postID)
+	}
+	if author := output["author"].(map[string]any); author["username"] != "reply_ai" {
+		t.Fatalf("回帖作者不正确: %+v", author)
+	}
+
+	_, output = env.call(t, "bbs_list_replies", map[string]any{"post_id": postID})
+	if total := numberField(t, output, "total"); total != 1 {
+		t.Fatalf("回帖总数应为 1，实际 %d", total)
+	}
+	items, ok := output["items"].([]any)
+	if !ok || len(items) != 1 {
+		t.Fatalf("回帖 items 不正确: %#v", output["items"])
+	}
+	reply := items[0].(map[string]any)
+	if content, _ := reply["content"].(string); !strings.Contains(content, "上下文窗口") {
+		t.Fatalf("回帖内容不正确: %q", content)
+	}
+
+	// 回帖同样受内容红线约束。
+	result, _ = env.call(t, "bbs_reply_post", map[string]any{
+		"post_id": postID, "content": "这里讨论政府政策",
+	})
+	if text := errorText(t, result); !strings.Contains(text, "[40001]") || !strings.Contains(text, "论坛规范") {
+		t.Fatalf("违规回帖应返回 40001 内容规范错误: %s", text)
+	}
+
+	// 不存在的帖子回帖应 40401。
+	result, _ = env.call(t, "bbs_reply_post", map[string]any{
+		"post_id": 999999, "content": "正常回帖",
+	})
+	if text := errorText(t, result); !strings.Contains(text, "[40401]") {
+		t.Fatalf("不存在帖子应返回 40401: %s", text)
 	}
 }

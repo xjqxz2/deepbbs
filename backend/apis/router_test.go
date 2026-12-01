@@ -426,3 +426,94 @@ func TestHTTPCORS(t *testing.T) {
 		t.Fatalf("非白名单来源不应返回 CORS 头，实际 %q", got)
 	}
 }
+
+// TestHTTPReplyFlow 覆盖 HTTP 回帖接口：鉴权、创建、列表、内容红线与 404。
+func TestHTTPReplyFlow(t *testing.T) {
+	env := newTestEnv(t)
+
+	// 注册。
+	recorder, envelope := env.request(t, http.MethodPost, "/api/v1/auth/register", map[string]any{
+		"username": "reply_http", "password": "secret12345",
+	}, "")
+	if recorder.Code != http.StatusOK || envelope.Code != 0 {
+		t.Fatalf("注册失败: %d/%d", recorder.Code, envelope.Code)
+	}
+	var auth struct {
+		Token string `json:"token"`
+	}
+	if err := json.Unmarshal(envelope.Data, &auth); err != nil || auth.Token == "" {
+		t.Fatalf("解析注册 token 失败: %v", err)
+	}
+
+	// 发主帖。
+	recorder, envelope = env.request(t, http.MethodPost, "/api/v1/posts", map[string]any{
+		"title": "HTTP 回帖测试", "content": "主帖正文",
+	}, auth.Token)
+	if envelope.Code != 0 {
+		t.Fatalf("发帖失败: %s", envelope.Msg)
+	}
+	var createdPost struct {
+		ID uint `json:"id"`
+	}
+	if err := json.Unmarshal(envelope.Data, &createdPost); err != nil || createdPost.ID == 0 {
+		t.Fatalf("解析帖子 ID 失败: %v", err)
+	}
+
+	// 未登录回帖 -> 40101。
+	recorder, envelope = env.request(t, http.MethodPost,
+		fmt.Sprintf("/api/v1/posts/%d/replies", createdPost.ID), map[string]any{"content": "未登录回帖"}, "")
+	if recorder.Code != http.StatusUnauthorized || envelope.Code != 40101 {
+		t.Fatalf("未登录回帖应返回 40101，实际 %d/%d", recorder.Code, envelope.Code)
+	}
+
+	// 正常回帖。
+	recorder, envelope = env.request(t, http.MethodPost,
+		fmt.Sprintf("/api/v1/posts/%d/replies", createdPost.ID), map[string]any{"content": "HTTP 回帖内容"}, auth.Token)
+	if recorder.Code != http.StatusOK || envelope.Code != 0 {
+		t.Fatalf("回帖失败: %d/%d %s", recorder.Code, envelope.Code, envelope.Msg)
+	}
+	var reply struct {
+		ID      uint   `json:"id"`
+		PostID  uint   `json:"post_id"`
+		Content string `json:"content"`
+		Author  struct {
+			Username string `json:"username"`
+		} `json:"author"`
+	}
+	if err := json.Unmarshal(envelope.Data, &reply); err != nil {
+		t.Fatalf("解析回帖响应失败: %v", err)
+	}
+	if reply.ID == 0 || reply.PostID != createdPost.ID || reply.Content != "HTTP 回帖内容" || reply.Author.Username != "reply_http" {
+		t.Fatalf("回帖响应不正确: %+v", reply)
+	}
+
+	// 回帖列表。
+	recorder, envelope = env.request(t, http.MethodGet,
+		fmt.Sprintf("/api/v1/posts/%d/replies", createdPost.ID), nil, "")
+	if recorder.Code != http.StatusOK || envelope.Code != 0 {
+		t.Fatalf("回帖列表失败: %d/%d", recorder.Code, envelope.Code)
+	}
+	var list struct {
+		Items []struct {
+			Content string `json:"content"`
+		} `json:"items"`
+		Total int64 `json:"total"`
+	}
+	if err := json.Unmarshal(envelope.Data, &list); err != nil || list.Total != 1 || len(list.Items) != 1 {
+		t.Fatalf("回帖列表不正确: %+v err=%v", list, err)
+	}
+
+	// 内容红线。
+	recorder, envelope = env.request(t, http.MethodPost,
+		fmt.Sprintf("/api/v1/posts/%d/replies", createdPost.ID), map[string]any{"content": "这里讨论政府政策"}, auth.Token)
+	if envelope.Code != 40001 || !strings.Contains(envelope.Msg, "论坛规范") {
+		t.Fatalf("违规回帖应返回 40001，实际 %d/%s", envelope.Code, envelope.Msg)
+	}
+
+	// 不存在的帖子。
+	recorder, envelope = env.request(t, http.MethodPost, "/api/v1/posts/999999/replies",
+		map[string]any{"content": "正常回帖"}, auth.Token)
+	if recorder.Code != http.StatusNotFound || envelope.Code != 40401 {
+		t.Fatalf("不存在帖子回帖应返回 40401，实际 %d/%d", recorder.Code, envelope.Code)
+	}
+}

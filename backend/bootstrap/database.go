@@ -87,11 +87,11 @@ func (d *databaseDevice) Start(context.Context) error {
 
 	if cfg.Database.AutoMigrate {
 		// 迁移顺序：users 先于 posts（posts.author_id 依赖 users.id）。
-		if err := db.AutoMigrate(&user.User{}, &post.Post{}); err != nil {
+		if err := db.AutoMigrate(&user.User{}, &post.Post{}, &post.Reply{}); err != nil {
 			_ = sqlDB.Close()
 			return fmt.Errorf("数据库自动迁移失败: %w", err)
 		}
-		d.app.Logger.Info("数据库自动迁移完成", "tables", "users, posts")
+		d.app.Logger.Info("数据库自动迁移完成", "tables", "users, posts, replies")
 	}
 
 	d.app.DB = db

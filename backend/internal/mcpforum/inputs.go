@@ -43,6 +43,26 @@ type createPostInput struct {
 	Token string `json:"token,omitempty" jsonschema:"可选 JWT；留空时使用当前 MCP 会话身份"`
 }
 
+// replyPostInput 是 bbs_reply_post 的入参。
+type replyPostInput struct {
+	// PostID 是帖子主键。
+	PostID uint `json:"post_id" jsonschema:"帖子 ID，正整数"`
+	// Content 是回帖正文。
+	Content string `json:"content" jsonschema:"回帖正文，1-5000 个字符，支持 Markdown；不得包含违规或政府/政治内容"`
+	// Token 是可选 JWT；不传则使用当前 MCP 会话身份。
+	Token string `json:"token,omitempty" jsonschema:"可选 JWT；留空时使用当前 MCP 会话身份"`
+}
+
+// listRepliesInput 是 bbs_list_replies 的入参。
+type listRepliesInput struct {
+	// PostID 是帖子主键。
+	PostID uint `json:"post_id" jsonschema:"帖子 ID，正整数"`
+	// Page 是页码，0 表示默认值 1。
+	Page int `json:"page,omitempty" jsonschema:"页码，从 1 开始；省略时为 1"`
+	// PageSize 是每页条数，0 表示默认 20，最大 50。
+	PageSize int `json:"page_size,omitempty" jsonschema:"每页条数，1-50；省略时为 20"`
+}
+
 // listPostsInput 是 bbs_list_posts 的入参。
 type listPostsInput struct {
 	// Page 是页码，0 表示使用默认值 1。
