@@ -64,7 +64,19 @@ if [ "${SKIP_PULL:-0}" = "1" ]; then
   echo "SKIP_PULL=1，跳过镜像拉取（使用本地镜像）"
 else
   echo "拉取镜像 $TAG..."
-  DEEPBBS_IMAGE_TAG="$TAG" docker compose -f "$COMPOSE_FILE" pull
+  pull_ok=0
+  for attempt in 1 2 3 4 5; do
+    if DEEPBBS_IMAGE_TAG="$TAG" docker compose -f "$COMPOSE_FILE" pull; then
+      pull_ok=1
+      break
+    fi
+    echo "镜像拉取失败（第 ${attempt}/5 次），5 秒后重试..." >&2
+    sleep 5
+  done
+  if [ "$pull_ok" -ne 1 ]; then
+    echo "镜像拉取失败，终止部署" >&2
+    exit 1
+  fi
 fi
 
 echo "启动新版本..."
