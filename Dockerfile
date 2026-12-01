@@ -15,7 +15,7 @@ ARG ALPINE_VERSION=3.22
 ARG GOPROXY=https://goproxy.cn,direct
 
 # ---------- 前端构建 ----------
-FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-alpine AS ui
+FROM node:${NODE_VERSION}-alpine AS ui
 WORKDIR /src/frontend
 # 先复制依赖清单，最大化利用 Docker 层缓存。
 COPY frontend/package.json frontend/package-lock.json frontend/.npmrc ./
@@ -24,7 +24,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # ---------- 后端编译（嵌入前端） ----------
-FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS backend
+FROM golang:${GO_VERSION}-alpine AS backend
 ARG TARGETOS=linux
 ARG TARGETARCH=amd64
 ARG VERSION=dev
@@ -34,12 +34,11 @@ ARG GOPROXY
 ENV CGO_ENABLED=0 GOPROXY=${GOPROXY}
 WORKDIR /src/backend
 COPY backend/go.mod backend/go.sum ./
-RUN --mount=type=cache,target=/go/pkg/mod go mod download
+RUN go mod download
 COPY backend/ ./
 # 前端产物必须存在于 web/dist 才能使用 embedui 标签编译。
 COPY --from=ui /src/frontend/dist ./web/dist
-RUN --mount=type=cache,target=/root/.cache/go-build \
-    GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
+RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
     go build -trimpath -tags embedui \
       -ldflags "-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.buildTime=${BUILD_TIME}" \
       -o /out/deepbbs .
