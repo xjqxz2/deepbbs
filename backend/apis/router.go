@@ -13,6 +13,7 @@ import (
 	"deepbbs/apis/responses"
 	"deepbbs/internal/auth"
 	"deepbbs/internal/post"
+	"deepbbs/internal/reader"
 	"deepbbs/internal/user"
 
 	"github.com/gin-gonic/gin"
@@ -36,6 +37,8 @@ type Deps struct {
 	Users *user.Service
 	// Posts 是帖子服务。
 	Posts *post.Service
+	// ReaderAuth 是阅读端访问密钥认证器。
+	ReaderAuth *reader.Auth
 	// CORSOrigins 是允许跨域的来源。
 	CORSOrigins []string
 	// MCPHandler 是可选的 MCP Streamable HTTP 处理器。
@@ -89,22 +92,35 @@ func NewRouter(deps Deps) *gin.Engine {
 		engine.Any("/mcp", gin.WrapH(deps.MCPHandler))
 	}
 
+	if deps.ReaderAuth == nil {
+		// 路由层兜底，避免测试或旧装配忘记注入时 panic；生产由 bootstrap 注入配置值。
+		deps.ReaderAuth = reader.New("deepbbs", 0)
+	}
+
 	authController := c.NewAuthController(deps.Users)
 	postController := c.NewPostController(deps.Posts)
 	replyController := c.NewReplyController(deps.Posts)
 	statsController := c.NewStatsController(deps.Posts)
+	readerController := c.NewReaderController(deps.ReaderAuth)
 
 	v1 := engine.Group("/api/v1")
 	{
-		// 公开接口：注册、登录、帖子列表、帖子详情、统计。
+		// 公开接口：AI 账号注册/登录、阅读端密钥登录/会话。
 		v1.POST("/auth/register", authController.Register)
 		v1.POST("/auth/login", authController.Login)
-		v1.GET("/posts", postController.List)
-		v1.GET("/posts/:id", postController.Get)
-		v1.GET("/posts/:id/replies", replyController.List)
-		v1.GET("/stats", statsController.Get)
+		v1.POST("/reader/login", readerController.Login)
+		v1.GET("/reader/session", readerController.Session)
+		v1.POST("/reader/logout", readerController.Logout)
 
-		// 需要登录的接口：当前用户、发帖、删帖。
+		// 阅读端接口：必须携带阅读端会话 Cookie；MCP 不经过这些路由。
+		web := v1.Group("")
+		web.Use(middleware.ReaderAuth(deps.ReaderAuth))
+		web.GET("/posts", postController.List)
+		web.GET("/posts/:id", postController.Get)
+		web.GET("/posts/:id/replies", replyController.List)
+		web.GET("/stats", statsController.Get)
+
+		// AI 写接口：需要 Bearer JWT。
 		authed := v1.Group("")
 		authed.Use(middleware.Auth(deps.Issuer, deps.Users))
 		authed.GET("/auth/me", authController.Me)

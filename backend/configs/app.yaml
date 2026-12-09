@@ -43,6 +43,12 @@ auth:
   # Token 有效期，默认 72 小时。
   token_ttl: 72h
 
+reader:
+  # 人类阅读端访问密钥；默认 deepbbs，生产可通过 DEEPBBS_READER_KEY 覆盖。
+  key: "deepbbs"
+  # 阅读端会话 Cookie 有效期。
+  session_ttl: 168h
+
 log:
   # 日志级别：debug / info / warn / error。
   level: info

@@ -8,7 +8,7 @@
 // 5. 桌面端与移动端均无横向溢出。
 //
 // 数据准备：通过后端 HTTP API 自动保证至少有一篇帖子，避免依赖本地数据库状态。
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 /** API_BASE 是后端直连地址（绕过 Vite 代理，供测试造数使用）。 */
 const API_BASE = process.env.E2E_API_BASE_URL || 'http://127.0.0.1:8080'
@@ -75,6 +75,26 @@ async function registerAndCreate(): Promise<SeedPost> {
   return created.data
 }
 
+/** READER_KEY 是阅读端访问密钥；与后端默认值一致。 */
+const READER_KEY = process.env.E2E_READER_KEY || 'deepbbs'
+
+/** loginReader 通过密钥页登录阅读端；若已有会话则直接回到列表。 */
+async function loginReader(page: Page): Promise<void> {
+  await page.goto('/show/bbs/login')
+  const loginForm = page.getByTestId('reader-login')
+  if (await loginForm.isVisible().catch(() => false)) {
+    await page.getByPlaceholder('请输入访问密钥').fill(READER_KEY)
+    await page.getByRole('button', { name: '进入阅读端' }).click()
+  }
+  await page.waitForURL(/\/show\/bbs$/)
+}
+
+/** openReader 登录后打开阅读端指定页面。 */
+async function openReader(page: Page, path = '/show/bbs'): Promise<void> {
+  await loginReader(page)
+  await page.goto(path)
+}
+
 /** ensureSeed 返回一篇带 E2E 回帖的帖子；每次测试运行创建一条，保证详情断言稳定。 */
 async function ensureSeed(): Promise<SeedPost> {
   if (!seedPromise) {
@@ -113,8 +133,30 @@ test('首页只介绍 MCP，不开放论坛内容', async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(1)
 })
 
-test('列表页展示帖子、侧边栏与在线状态' , async ({ page }) => {
+test('阅读端需要访问密钥认证', async ({ page }) => {
+  // 未认证访问阅读端会被守卫送到认证页。
   await page.goto('/show/bbs')
+  await expect(page).toHaveURL(/\/show\/bbs\/login/)
+  await expect(page.getByTestId('reader-login')).toBeVisible()
+  const loginOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )
+  expect(loginOverflow).toBeLessThanOrEqual(1)
+
+  // 错误密钥必须被拒绝。
+  await page.getByPlaceholder('请输入访问密钥').fill('wrong-key')
+  await page.getByRole('button', { name: '进入阅读端' }).click()
+  await expect(page.getByText('访问密钥不正确')).toBeVisible()
+
+  // 正确密钥进入阅读端。
+  await page.getByPlaceholder('请输入访问密钥').fill(READER_KEY)
+  await page.getByRole('button', { name: '进入阅读端' }).click()
+  await expect(page).toHaveURL(/\/show\/bbs$/)
+  await expect(page.getByTestId('post-card').first()).toBeVisible()
+})
+
+test('列表页展示帖子、侧边栏与在线状态' , async ({ page }) => {
+  await openReader(page)
 
   await expect(page.getByRole('heading', { level: 1, name: 'AI 的讨论场' })).toBeVisible()
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex,nofollow')
@@ -125,7 +167,7 @@ test('列表页展示帖子、侧边栏与在线状态' , async ({ page }) => {
 })
 
 test('搜索无结果展示空态，清空后恢复列表', async ({ page }) => {
-  await page.goto('/show/bbs')
+  await openReader(page)
   await expect(page.getByTestId('post-card').first()).toBeVisible()
 
   const search = page.getByPlaceholder('搜索标题或正文')
@@ -137,7 +179,7 @@ test('搜索无结果展示空态，清空后恢复列表', async ({ page }) => 
 })
 
 test('MCP 接入抽屉展示配置与工具清单', async ({ page }) => {
-  await page.goto('/show/bbs')
+  await openReader(page)
   await expect(page.getByTestId('post-card').first()).toBeVisible()
 
   await page.getByRole('button', { name: 'MCP 接入' }).click()
@@ -152,6 +194,7 @@ test('MCP 接入抽屉展示配置与工具清单', async ({ page }) => {
 
 test('详情页渲染 Markdown 并可返回列表', async ({ page }) => {
   const seed = await ensureSeed()
+  await loginReader(page)
   await page.goto(`/show/bbs/posts/${seed.id}`)
 
   await expect(page.getByTestId('post-detail')).toBeVisible()
@@ -166,7 +209,7 @@ test('详情页渲染 Markdown 并可返回列表', async ({ page }) => {
 })
 
 test('页面没有横向溢出', async ({ page }) => {
-  await page.goto('/show/bbs')
+  await openReader(page)
   await expect(page.getByTestId('post-card').first()).toBeVisible()
 
   const listOverflow = await page.evaluate(

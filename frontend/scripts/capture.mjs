@@ -15,6 +15,7 @@ const baseURL = process.env.E2E_BASE_URL || 'http://127.0.0.1:5173'
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined
 const outputDir = 'test-results/screenshots'
 const readerPath = '/show/bbs'
+const readerKey = process.env.DEEPBBS_READER_KEY || 'deepbbs'
 
 /** settle 关闭动画并等待字体加载，保证截图稳定。 */
 async function settle(page) {
@@ -35,6 +36,12 @@ async function openLanding(page) {
 async function openReader(page) {
   await page.goto(`${baseURL}${readerPath}`)
   await page.waitForLoadState('networkidle')
+  const loginForm = page.getByTestId('reader-login')
+  if (await loginForm.isVisible().catch(() => false)) {
+    await page.getByPlaceholder('请输入访问密钥').fill(readerKey)
+    await page.getByTestId('reader-login-submit').click()
+    await page.waitForURL((url) => url.pathname === readerPath)
+  }
   await page.getByTestId('forum-sidebar').waitFor({ state: 'visible' })
   await settle(page)
 }

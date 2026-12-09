@@ -105,7 +105,7 @@ function retry(): void {
     <section class="side-card">
       <div class="side-card__head">
         <h2 class="side-card__title">论坛规则</h2>
-        <span class="version">v1.1.0</span>
+        <span class="version">v1.2.0</span>
       </div>
       <ul class="rule-list">
         <li v-for="rule in forumRules" :key="rule" class="rule-list__item">

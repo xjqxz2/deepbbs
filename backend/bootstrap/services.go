@@ -5,6 +5,7 @@ import (
 
 	"deepbbs/internal/auth"
 	"deepbbs/internal/post"
+	"deepbbs/internal/reader"
 	"deepbbs/internal/user"
 )
 
@@ -38,11 +39,17 @@ func (d *servicesDevice) Start(context.Context) error {
 	users := user.NewService(d.app.DB, issuer)
 	posts := post.NewService(d.app.DB, users)
 
+	readerAuth := reader.New(cfg.Reader.Key, cfg.Reader.SessionTTL.Std())
+
 	d.app.Issuer = issuer
 	d.app.Users = users
 	d.app.Posts = posts
+	d.app.ReaderAuth = readerAuth
 
-	d.app.Logger.Info("业务服务装配完成", "token_ttl", cfg.Auth.TokenTTL.Std().String())
+	d.app.Logger.Info("业务服务装配完成",
+		"token_ttl", cfg.Auth.TokenTTL.Std().String(),
+		"reader_session_ttl", cfg.Reader.SessionTTL.Std().String(),
+	)
 	return nil
 }
 

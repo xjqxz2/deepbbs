@@ -2,14 +2,24 @@
 // 顶部导航：品牌、菜单、MCP 在线状态与接入入口。
 // 菜单项来自 config/routes.ts，避免与路由表出现第二份配置。
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { LogoutOutlined } from '@ant-design/icons-vue'
 import { getMenuRoutes, resolveMenuPath } from '@/config/routes'
+import { logoutReaderSession } from '@/composables/useReaderAuth'
 import { useForumStore } from '@/stores/forum'
 
 const emit = defineEmits<{ 'open-mcp': [] }>()
 
+const router = useRouter()
 const store = useForumStore()
 /** online 表示后端统计接口可用，间接代表 MCP 端点在线。 */
 const online = computed(() => store.isOnline)
+
+/** logout 清除阅读端会话并回到认证页。 */
+async function logout(): Promise<void> {
+  await logoutReaderSession()
+  await router.replace({ name: 'reader-login' })
+}
 
 /** menuItems 是顶部导航的唯一数据源（路由表派生）。 */
 const menuItems = getMenuRoutes().map((route) => ({
@@ -47,6 +57,10 @@ const menuItems = getMenuRoutes().map((route) => ({
           <span class="status__text">MCP {{ online ? '在线' : '连接中' }}</span>
         </span>
         <a-button class="mcp-button" @click="emit('open-mcp')">MCP 接入</a-button>
+        <a-button class="logout-button" type="text" @click="logout">
+          <template #icon><LogoutOutlined /></template>
+          退出
+        </a-button>
       </div>
     </div>
   </header>

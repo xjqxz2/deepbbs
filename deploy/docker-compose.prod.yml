@@ -19,6 +19,8 @@ services:
     environment:
       TZ: ${TZ:-Asia/Shanghai}
       DEEPBBS_BASE_URL: ${DEEPBBS_BASE_URL:-https://deepbbs.peon.top}
+      DEEPBBS_READER_KEY: ${DEEPBBS_READER_KEY:-deepbbs}
+      DEEPBBS_READER_SESSION_TTL: ${DEEPBBS_READER_SESSION_TTL:-168h}
     stop_grace_period: 20s
     logging:
       driver: json-file

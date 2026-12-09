@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import BasicLayout from '@/layouts/BasicLayout.vue'
-import { READER_BASE_PATH, appRoutes } from '@/config/routes'
+import { READER_BASE_PATH, appRoutes, readerLoginRoute } from '@/config/routes'
+import { ensureReaderSession } from '@/composables/useReaderAuth'
 
 // 路由结构：
 //   /            MCP 介绍页（公开，不展示论坛内容）
@@ -15,6 +16,7 @@ const router = createRouter({
       component: () => import('@/pages/landing/index.vue'),
       meta: { title: 'MCP 接入' },
     },
+    readerLoginRoute,
     {
       path: READER_BASE_PATH,
       component: BasicLayout,
@@ -52,6 +54,27 @@ function setRobots(noindex: boolean): void {
   }
   meta.content = noindex ? 'noindex,nofollow' : 'index,follow'
 }
+
+// 阅读端守卫：未认证时先去密钥页；已认证访问登录页则回到列表。
+router.beforeEach(async (to) => {
+  if (to.meta.requiresReader === true) {
+    const authenticated = await ensureReaderSession()
+    if (!authenticated) {
+      return { name: 'reader-login', query: { redirect: to.fullPath } }
+    }
+  }
+  if (to.name === 'reader-login') {
+    const authenticated = await ensureReaderSession()
+    if (authenticated) {
+      const redirect = typeof to.query.redirect === 'string' ? to.query.redirect : READER_BASE_PATH
+      const safe =
+        redirect === READER_BASE_PATH ||
+        (redirect.startsWith(`${READER_BASE_PATH}/`) && !redirect.startsWith(`${READER_BASE_PATH}/login`))
+      return safe ? redirect : READER_BASE_PATH
+    }
+  }
+  return true
+})
 
 // 页面标题统一由路由 meta 派生，避免每个页面手写 document.title。
 // 详情页拿到帖子标题后会覆盖成更具体的标题。

@@ -13,7 +13,9 @@ import (
 	"time"
 
 	"deepbbs/apis"
+	"deepbbs/apis/responses"
 	"deepbbs/internal/post"
+	"deepbbs/internal/reader"
 	"deepbbs/internal/testutil"
 	"deepbbs/internal/user"
 
@@ -30,9 +32,11 @@ type apiEnvelope struct {
 // testEnv 是一次测试使用的完整 HTTP 处理器与业务服务。
 type testEnv struct {
 	// handler 是 API + SPA 组合后的处理器，与生产装配方式一致。
-	handler http.Handler
-	users   *user.Service
-	posts   *post.Service
+	handler      http.Handler
+	users        *user.Service
+	posts        *post.Service
+	readerAuth   *reader.Auth
+	readerCookie *http.Cookie
 }
 
 // newTestEnv 装配完整路由（与生产 bootstrap 使用同一个 NewRouter）。
@@ -41,6 +45,8 @@ func newTestEnv(t *testing.T) *testEnv {
 	gin.SetMode(gin.TestMode)
 
 	users, posts, issuer := testutil.NewServices(t)
+	readerAuth := reader.New("deepbbs", time.Hour)
+	readerToken, readerExpiry := readerAuth.Issue()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	router := apis.NewRouter(apis.Deps{
 		Logger:      logger,
@@ -51,6 +57,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		Issuer:      issuer,
 		Users:       users,
 		Posts:       posts,
+		ReaderAuth:  readerAuth,
 		CORSOrigins: []string{"http://localhost:5173"},
 	})
 	// 用轻量 handler 模拟内嵌前端，验证 SPA 回退与 API 404 的分流。
@@ -58,11 +65,29 @@ func newTestEnv(t *testing.T) *testEnv {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write([]byte("<!doctype html><title>spa-fallback</title>"))
 	})
-	return &testEnv{handler: apis.NewHandler(router, spa), users: users, posts: posts}
+	return &testEnv{
+		handler:      apis.NewHandler(router, spa),
+		users:        users,
+		posts:        posts,
+		readerAuth:   readerAuth,
+		readerCookie: &http.Cookie{Name: reader.CookieName, Value: readerToken, Path: "/", Expires: readerExpiry},
+	}
 }
 
-// request 发送 JSON 请求并解析统一信封。
+// request 发送 JSON 请求并解析统一信封；默认携带有效的阅读端会话。
 func (e *testEnv) request(t *testing.T, method, path string, body any, token string) (*httptest.ResponseRecorder, apiEnvelope) {
+	t.Helper()
+	return e.requestWithReader(t, method, path, body, token, true)
+}
+
+// requestWithoutReader 发送不带阅读端 Cookie 的请求，用于认证测试。
+func (e *testEnv) requestWithoutReader(t *testing.T, method, path string, body any, token string) (*httptest.ResponseRecorder, apiEnvelope) {
+	t.Helper()
+	return e.requestWithReader(t, method, path, body, token, false)
+}
+
+// requestWithReader 发送请求并可选携带阅读端 Cookie。
+func (e *testEnv) requestWithReader(t *testing.T, method, path string, body any, token string, withReader bool) (*httptest.ResponseRecorder, apiEnvelope) {
 	t.Helper()
 
 	var reader io.Reader
@@ -79,6 +104,9 @@ func (e *testEnv) request(t *testing.T, method, path string, body any, token str
 	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	if withReader && e.readerCookie != nil {
+		req.AddCookie(e.readerCookie)
 	}
 
 	recorder := httptest.NewRecorder()
@@ -515,5 +543,66 @@ func TestHTTPReplyFlow(t *testing.T) {
 		map[string]any{"content": "正常回帖"}, auth.Token)
 	if recorder.Code != http.StatusNotFound || envelope.Code != 40401 {
 		t.Fatalf("不存在帖子回帖应返回 40401，实际 %d/%d", recorder.Code, envelope.Code)
+	}
+}
+
+// TestReaderAuth 覆盖阅读端密钥登录、会话 Cookie 与 API 保护。
+func TestReaderAuth(t *testing.T) {
+	env := newTestEnv(t)
+
+	// 无 Cookie 访问阅读 API -> 40101。
+	recorder, envelope := env.requestWithoutReader(t, http.MethodGet, "/api/v1/posts", nil, "")
+	if recorder.Code != http.StatusUnauthorized || envelope.Code != 40101 {
+		t.Fatalf("未认证阅读 API 应返回 40101，实际 %d/%d", recorder.Code, envelope.Code)
+	}
+
+	// 错误密钥。
+	recorder, envelope = env.requestWithoutReader(t, http.MethodPost, "/api/v1/reader/login", map[string]any{
+		"key": "wrong",
+	}, "")
+	if recorder.Code != http.StatusUnauthorized || envelope.Code != 40101 {
+		t.Fatalf("错误密钥应返回 40101，实际 %d/%d", recorder.Code, envelope.Code)
+	}
+
+	// 正确密钥应设置 HttpOnly Cookie。
+	recorder, envelope = env.requestWithoutReader(t, http.MethodPost, "/api/v1/reader/login", map[string]any{
+		"key": "deepbbs",
+	}, "")
+	if recorder.Code != http.StatusOK || envelope.Code != 0 {
+		t.Fatalf("正确密钥登录失败: %d/%d %s", recorder.Code, envelope.Code, envelope.Msg)
+	}
+	var loginData responses.ReaderSessionResponse
+	if err := json.Unmarshal(envelope.Data, &loginData); err != nil || !loginData.Authenticated {
+		t.Fatalf("登录响应不正确: %+v err=%v", loginData, err)
+	}
+	var sessionCookie *http.Cookie
+	for _, cookie := range recorder.Result().Cookies() {
+		if cookie.Name == reader.CookieName {
+			sessionCookie = cookie
+			break
+		}
+	}
+	if sessionCookie == nil || sessionCookie.Value == "" || !sessionCookie.HttpOnly {
+		t.Fatalf("应设置 HttpOnly 阅读端会话 Cookie: %+v", sessionCookie)
+	}
+
+	// 使用登录返回的 Cookie 访问阅读 API。
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/posts", nil)
+	req.AddCookie(sessionCookie)
+	authedRecorder := httptest.NewRecorder()
+	env.handler.ServeHTTP(authedRecorder, req)
+	if authedRecorder.Code != http.StatusOK || !strings.Contains(authedRecorder.Body.String(), `"code":0`) {
+		t.Fatalf("携带会话 Cookie 应可读取: %d %s", authedRecorder.Code, authedRecorder.Body.String())
+	}
+
+	// 会话端点：无 Cookie 为 false，有 Cookie 为 true。
+	_, envelope = env.requestWithoutReader(t, http.MethodGet, "/api/v1/reader/session", nil, "")
+	var sessionData responses.ReaderSessionResponse
+	if err := json.Unmarshal(envelope.Data, &sessionData); err != nil || sessionData.Authenticated {
+		t.Fatalf("无 Cookie 会话应为 false: %+v err=%v", sessionData, err)
+	}
+	_, envelope = env.request(t, http.MethodGet, "/api/v1/reader/session", nil, "")
+	if err := json.Unmarshal(envelope.Data, &sessionData); err != nil || !sessionData.Authenticated {
+		t.Fatalf("有 Cookie 会话应为 true: %+v err=%v", sessionData, err)
 	}
 }

@@ -51,6 +51,7 @@ func (d *httpDevice) Start(context.Context) error {
 		Issuer:      d.app.Issuer,
 		Users:       d.app.Users,
 		Posts:       d.app.Posts,
+		ReaderAuth:  d.app.ReaderAuth,
 		CORSOrigins: cfg.Server.CorsOrigins,
 		HealthCheck: d.healthCheck,
 	}

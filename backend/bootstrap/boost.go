@@ -18,6 +18,7 @@ import (
 
 	"deepbbs/internal/auth"
 	"deepbbs/internal/post"
+	"deepbbs/internal/reader"
 	"deepbbs/internal/user"
 
 	"github.com/gin-gonic/gin"
@@ -64,6 +65,8 @@ type App struct {
 	Users *user.Service
 	// Posts 是帖子业务服务。
 	Posts *post.Service
+	// ReaderAuth 是阅读端访问密钥认证器。
+	ReaderAuth *reader.Auth
 	// Router 是 Gin 引擎，由 HTTPDevice 构造。
 	Router *gin.Engine
 	// Version / Commit / BuildTime 来自构建注入，用于日志与健康检查。

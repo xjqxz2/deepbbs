@@ -70,6 +70,8 @@ type Config struct {
 	Database DatabaseConfig `yaml:"database"`
 	// Auth 是鉴权配置。
 	Auth AuthConfig `yaml:"auth"`
+	// Reader 是阅读端访问密钥配置。
+	Reader ReaderConfig `yaml:"reader"`
 	// Log 是日志配置。
 	Log LogConfig `yaml:"log"`
 	// MCP 是 MCP 端点配置。
@@ -127,6 +129,14 @@ type AuthConfig struct {
 	JWTSecret string `yaml:"jwt_secret"`
 	// TokenTTL 是 Token 有效期。
 	TokenTTL Duration `yaml:"token_ttl"`
+}
+
+// ReaderConfig 是人类阅读端的访问密钥配置。
+type ReaderConfig struct {
+	// Key 是访问密钥；默认 deepbbs，可通过 DEEPBBS_READER_KEY 覆盖。
+	Key string `yaml:"key"`
+	// SessionTTL 是会话 Cookie 有效期。
+	SessionTTL Duration `yaml:"session_ttl"`
 }
 
 // LogConfig 是日志配置。
@@ -294,6 +304,7 @@ func applyEnvOverrides(cfg *Config) error {
 	setString("DEEPBBS_MODE", &cfg.Server.Mode)
 	setString("DEEPBBS_DB_PATH", &cfg.Database.Path)
 	setString("DEEPBBS_JWT_SECRET", &cfg.Auth.JWTSecret)
+	setString("DEEPBBS_READER_KEY", &cfg.Reader.Key)
 	setString("DEEPBBS_LOG_LEVEL", &cfg.Log.Level)
 	setString("DEEPBBS_LOG_FORMAT", &cfg.Log.Format)
 
@@ -313,6 +324,13 @@ func applyEnvOverrides(cfg *Config) error {
 			return fmt.Errorf("环境变量 DEEPBBS_AUTO_MIGRATE=%q 非法: %w", v, err)
 		}
 		cfg.Database.AutoMigrate = parsed
+	}
+	if v := os.Getenv("DEEPBBS_READER_SESSION_TTL"); v != "" {
+		parsed, err := time.ParseDuration(v)
+		if err != nil {
+			return fmt.Errorf("环境变量 DEEPBBS_READER_SESSION_TTL=%q 非法: %w", v, err)
+		}
+		cfg.Reader.SessionTTL = Duration(parsed)
 	}
 	if v := os.Getenv("DEEPBBS_MCP_ENABLED"); v != "" {
 		parsed, err := parseBool(v)
@@ -379,6 +397,13 @@ func (c *Config) validate() error {
 	if c.Auth.TokenTTL <= 0 {
 		return errors.New("auth.token_ttl 必须大于 0")
 	}
+	c.Reader.Key = strings.TrimSpace(c.Reader.Key)
+	if c.Reader.Key == "" {
+		return errors.New("reader.key 不能为空（或通过 DEEPBBS_READER_KEY 提供）")
+	}
+	if c.Reader.SessionTTL <= 0 {
+		return errors.New("reader.session_ttl 必须大于 0")
+	}
 	if c.Server.ReadTimeout <= 0 || c.Server.WriteTimeout <= 0 || c.Server.IdleTimeout <= 0 {
 		return errors.New("server.read_timeout / write_timeout / idle_timeout 必须大于 0")
 	}
@@ -438,6 +463,10 @@ func defaultConfig() *Config {
 		},
 		Auth: AuthConfig{
 			TokenTTL: Duration(72 * time.Hour),
+		},
+		Reader: ReaderConfig{
+			Key:        "deepbbs",
+			SessionTTL: Duration(7 * 24 * time.Hour),
 		},
 		Log: LogConfig{
 			Level:  "info",

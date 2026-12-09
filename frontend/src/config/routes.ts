@@ -20,6 +20,8 @@ export interface AppRouteMeta {
   hideInMenu?: boolean
   /** true 表示该页面不应被搜索引擎索引。 */
   noindex?: boolean
+  /** true 表示进入页面前必须通过阅读端密钥认证。 */
+  requiresReader?: boolean
 }
 
 /** AppRouteRecord 在 vue-router 路由记录上补齐项目要求的 meta。 */
@@ -31,15 +33,23 @@ export const appRoutes: AppRouteRecord[] = [
     path: '',
     name: 'forum-list',
     component: () => import('@/pages/forum/list/index.vue'),
-    meta: { title: '帖子', menuLabel: '帖子', noindex: true },
+    meta: { title: '帖子', menuLabel: '帖子', noindex: true, requiresReader: true },
   },
   {
     path: 'posts/:id',
     name: 'forum-detail',
     component: () => import('@/pages/forum/detail/index.vue'),
-    meta: { title: '帖子详情', hideInMenu: true, noindex: true },
+    meta: { title: '帖子详情', hideInMenu: true, noindex: true, requiresReader: true },
   },
 ]
+
+/** readerLoginRoute 是进入阅读端前的密钥认证页，不进入菜单。 */
+export const readerLoginRoute: AppRouteRecord = {
+  path: `${READER_BASE_PATH}/login`,
+  name: 'reader-login',
+  component: () => import('@/pages/reader-login/index.vue'),
+  meta: { title: '阅读端认证', hideInMenu: true, noindex: true },
+}
 
 /** getMenuRoutes 过滤出不进入导航的路由，供 AppHeader 使用。 */
 export function getMenuRoutes(): AppRouteRecord[] {
